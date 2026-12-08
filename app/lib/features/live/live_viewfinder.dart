@@ -77,21 +77,28 @@ class LiveViewfinder extends StatelessWidget {
               top: 12,
               left: 12,
               right: 12,
+              // Both pills may shrink (with ellipsis) so long labels like
+              // "No player in view" never overflow on narrow phones.
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  HudPill(
-                    label: framing.label,
-                    dotColor: framing.isOptimal
-                        ? scheme.inversePrimary
-                        : context.extraColors.warning,
+                  Flexible(
+                    child: HudPill(
+                      label: framing.label,
+                      dotColor: framing.isOptimal
+                          ? scheme.inversePrimary
+                          : context.extraColors.warning,
+                    ),
                   ),
-                  const Spacer(),
-                  HudPill(
-                    label: calibrated ? 'Calibrated' : 'Not calibrated',
-                    icon: Symbols.straighten,
-                    dotColor: calibrated
-                        ? scheme.inversePrimary
-                        : context.extraColors.warning,
+                  const SizedBox(width: AppSpacing.gutterSm),
+                  Flexible(
+                    child: HudPill(
+                      label: calibrated ? 'Calibrated' : 'Not calibrated',
+                      icon: Symbols.straighten,
+                      dotColor: calibrated
+                          ? scheme.inversePrimary
+                          : context.extraColors.warning,
+                    ),
                   ),
                 ],
               ),

@@ -35,14 +35,21 @@ class AuthController extends Notifier<PlayerProfile?> {
     if (ref.mounted) state = null;
   }
 
-  /// Applies [change] to the profile right away and saves it.
-  Future<void> updateProfile(
+  /// Applies [change] to the profile right away (optimistic) and saves it.
+  /// If saving fails the previous profile is restored and this returns
+  /// false, so the UI never shows a value that wasn't saved (review M8).
+  Future<bool> updateProfile(
     PlayerProfile Function(PlayerProfile current) change,
   ) async {
     final current = state;
-    if (current == null) return;
-    final updated = change(current);
-    state = updated;
-    await _repo.updateProfile(updated);
+    if (current == null) return false;
+    state = change(current);
+    try {
+      await _repo.updateProfile(state ?? current);
+      return true;
+    } on Exception {
+      if (ref.mounted) state = current;
+      return false;
+    }
   }
 }

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shuttlesense/app.dart';
 import 'package:shuttlesense/core/theme/app_fonts.dart';
 import 'package:shuttlesense/data/fake/fake_auth_repository.dart';
-import 'package:shuttlesense/data/fake/fixture_session_repository.dart';
 import 'package:shuttlesense/data/providers.dart';
 import 'package:shuttlesense/domain/player_profile.dart';
 import 'package:shuttlesense/domain/user_role.dart';
@@ -20,7 +19,11 @@ PlayerProfile testAccount(UserRole role) =>
 ///
 /// [role] signs in as that role's test account; null starts signed out.
 /// Fonts are system fonts because widget tests have no network.
-Future<ProviderContainer> pumpApp(WidgetTester tester, {UserRole? role}) async {
+Future<ProviderContainer> pumpApp(
+  WidgetTester tester, {
+  UserRole? role,
+  LivePoseSource poseSource = const UnsupportedPoseSource(),
+}) async {
   tester.view
     ..physicalSize = const Size(430 * 3, 1600 * 3)
     ..devicePixelRatio = 3;
@@ -31,8 +34,7 @@ Future<ProviderContainer> pumpApp(WidgetTester tester, {UserRole? role}) async {
       overrides: [
         appFontsProvider.overrideWithValue(AppFonts.system),
         authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
-        sessionRepositoryProvider.overrideWithValue(FixtureSessionRepository()),
-        livePoseSourceProvider.overrideWithValue(const UnsupportedPoseSource()),
+        livePoseSourceProvider.overrideWithValue(poseSource),
         authControllerProvider.overrideWith(
           () => AuthController(role == null ? null : testAccount(role)),
         ),

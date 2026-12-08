@@ -45,7 +45,7 @@ class SettingsScreen extends ConsumerWidget {
                     selected: profile.handedness,
                     labelOf: (h) => h.label,
                     onChanged: (h) =>
-                        auth.updateProfile((p) => p.copyWith(handedness: h)),
+                        _save(context, auth, (p) => p.copyWith(handedness: h)),
                   ),
                 ),
                 _SettingRow(
@@ -56,7 +56,7 @@ class SettingsScreen extends ConsumerWidget {
                     selected: profile.speedUnit,
                     labelOf: (u) => u.label,
                     onChanged: (u) =>
-                        auth.updateProfile((p) => p.copyWith(speedUnit: u)),
+                        _save(context, auth, (p) => p.copyWith(speedUnit: u)),
                   ),
                 ),
                 _SettingRow(
@@ -68,8 +68,10 @@ class SettingsScreen extends ConsumerWidget {
                         context,
                         initial: profile.heightCm,
                       );
-                      if (cm != null) {
-                        await auth.updateProfile(
+                      if (cm != null && context.mounted) {
+                        await _save(
+                          context,
+                          auth,
                           (p) => p.copyWith(heightCm: cm),
                         );
                       }
@@ -89,7 +91,7 @@ class SettingsScreen extends ConsumerWidget {
                     selected: profile.role,
                     labelOf: (r) => r.label,
                     onChanged: (r) =>
-                        auth.updateProfile((p) => p.copyWith(role: r)),
+                        _save(context, auth, (p) => p.copyWith(role: r)),
                   ),
                 ),
               ],
@@ -210,6 +212,20 @@ class _SettingRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Saves a profile change and tells the user if it didn't stick.
+Future<void> _save(
+  BuildContext context,
+  AuthController auth,
+  PlayerProfile Function(PlayerProfile current) change,
+) async {
+  final saved = await auth.updateProfile(change);
+  if (!saved && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Couldn't save that change. Try again.")),
     );
   }
 }

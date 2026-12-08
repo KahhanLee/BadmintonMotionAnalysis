@@ -11,7 +11,7 @@ import 'package:shuttlesense/data/fixtures/fixture_pose.dart';
 import 'package:shuttlesense/data/providers.dart';
 import 'package:shuttlesense/domain/player_profile.dart';
 import 'package:shuttlesense/domain/pose.dart';
-import 'package:shuttlesense/domain/pose_metrics.dart';
+import 'package:shuttlesense/features/live/live_pose_controller.dart';
 import 'package:shuttlesense/domain/upload_rules.dart';
 import 'package:shuttlesense/features/auth/auth_controller.dart';
 import 'package:shuttlesense/features/live/live_viewfinder.dart';
@@ -35,41 +35,62 @@ class LiveScreen extends ConsumerStatefulWidget {
 }
 
 class _LiveScreenState extends ConsumerState<LiveScreen> {
-  final _fps = FpsMeter();
-  StreamSubscription<PoseFrame>? _sub;
-  PoseFrame? _frame;
-  String? _error;
-  bool _front = false;
+  late final LivePoseSource _source = ref.read(livePoseSourceProvider);
+  late final LivePoseController _camera = LivePoseController(_source)
+    ..addListener(_onCameraChanged);
+  late final AppLifecycleListener _lifecycle;
+  final PoseFrame _demoFrame = fixtureSmashPose();
+
+  /// The camera runs only while all three hold (review H1): the Live tab is
+  /// the visible branch, the app is in the foreground, and no route (e.g.
+  /// Settings) covers this screen.
+  bool _tabVisible = false;
+  bool _foreground = true;
+  bool _covered = false;
+
   bool _recording = false;
   Duration _elapsed = Duration.zero;
   Timer? _timer;
 
-  LivePoseSource get _source => ref.read(livePoseSourceProvider);
   bool get _demo => !_source.isSupported;
 
   @override
   void initState() {
     super.initState();
-    if (_demo) {
-      _frame = fixtureSmashPose();
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _startCamera());
-    }
+    _lifecycle = AppLifecycleListener(
+      onShow: () => _setForeground(true),
+      onResume: () => _setForeground(true),
+      onHide: () => _setForeground(false),
+      onPause: () => _setForeground(false),
+    );
   }
 
-  Future<void> _startCamera() async {
-    await _sub?.cancel();
-    _fps.reset();
-    try {
-      await _source.start(useFrontCamera: _front);
-      _sub = _source.frames.listen((frame) {
-        _fps.add(frame.timestamp);
-        if (mounted) setState(() => _frame = frame);
-      });
-      if (mounted) setState(() => _error = null);
-    } on PoseSourceException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // go_router disables TickerMode for tab branches that aren't shown.
+    _tabVisible = TickerMode.valuesOf(context).enabled;
+    _syncCamera();
+  }
+
+  void _setForeground(bool value) {
+    _foreground = value;
+    _syncCamera();
+  }
+
+  void _syncCamera() =>
+      _camera.setActive(_tabVisible && _foreground && !_covered);
+
+  void _onCameraChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openSettings() async {
+    _covered = true;
+    _syncCamera();
+    await context.push(AppRoutes.settings);
+    _covered = false;
+    if (mounted) _syncCamera();
   }
 
   void _toggleRecording() {
@@ -108,22 +129,26 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    unawaited(_sub?.cancel());
+    _lifecycle.dispose();
+    _camera
+      ..removeListener(_onCameraChanged)
+      ..dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // Keep the provider (and the camera) alive while this screen is shown.
+    // Keep the provider (and the camera) alive while this screen exists.
     ref.watch(livePoseSourceProvider);
     final profile = ref.watch(authControllerProvider);
     final rightHanded = profile?.handedness != Handedness.left;
     final calibrated = profile?.heightCm != null;
-    final fpsText = _demo ? 'DEMO' : '${_fps.fps.round()} FPS';
+    final fpsText = _demo ? 'DEMO' : '${_camera.fps.round()} FPS';
     return PageScaffold(
       header: _LiveHeader(
         fpsText: fpsText,
         rightHanded: rightHanded,
+        onOpenSettings: _openSettings,
         onToggleHand: () => ref
             .read(authControllerProvider.notifier)
             .updateProfile(
@@ -134,11 +159,11 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       ),
       children: [
         LiveViewfinder(
-          preview: _demo ? null : _source.buildPreview(),
-          frame: _frame,
+          preview: _demo || !_camera.isRunning ? null : _source.buildPreview(),
+          frame: _demo ? _demoFrame : _camera.frame,
           rightHanded: rightHanded,
           calibrated: calibrated,
-          message: _error,
+          message: _camera.error,
           banner: StrokeBanner(
             label: _demo ? 'SMASH' : null,
             detail: _demo ? '94% conf' : null,
@@ -152,12 +177,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           recording: _recording,
           elapsed: _elapsed,
           onRecord: _toggleRecording,
-          onFlip: _demo
-              ? null
-              : () {
-                  setState(() => _front = !_front);
-                  unawaited(_startCamera());
-                },
+          onFlip: _demo ? null : () => unawaited(_camera.flip()),
           onCalibrate: () => _notYet('Court-corner calibration'),
         ),
         if (_demo)
@@ -179,11 +199,13 @@ class _LiveHeader extends StatelessWidget {
     required this.fpsText,
     required this.rightHanded,
     required this.onToggleHand,
+    required this.onOpenSettings,
   });
 
   final String fpsText;
   final bool rightHanded;
   final VoidCallback onToggleHand;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -230,7 +252,7 @@ class _LiveHeader extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'Camera guide and settings',
-            onPressed: () => context.push(AppRoutes.settings),
+            onPressed: onOpenSettings,
             icon: const Icon(Symbols.tune),
           ),
         ],

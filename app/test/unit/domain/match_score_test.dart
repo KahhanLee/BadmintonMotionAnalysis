@@ -37,7 +37,8 @@ void main() {
 
     test('rejects anything at 30 except 30–28 and 30–29', () {
       expect(validateGameScore(30, 30), ScoreProblem.overCap);
-      expect(validateGameScore(30, 27), ScoreProblem.overCap);
+      // 29–27 would already have ended the game.
+      expect(validateGameScore(30, 27), ScoreProblem.tooFar);
     });
 
     test('rejects negative or above 30', () {

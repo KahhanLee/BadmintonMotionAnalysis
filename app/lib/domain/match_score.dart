@@ -40,7 +40,9 @@ ScoreProblem? validateGameScore(int a, int b) {
   // high is 22..30: only reachable through deuce.
   if (high == 30) {
     // 30–28 (from 28–28 with a 2-point lead) or 30–29 (the golden point).
-    return low == 28 || low == 29 ? null : ScoreProblem.overCap;
+    if (low == 28 || low == 29) return null;
+    // 30–30 is past the cap; 30–27 and below would have ended earlier.
+    return low == 30 ? ScoreProblem.overCap : ScoreProblem.tooFar;
   }
   if (high - low == 2) return null;
   return low < high - 2 ? ScoreProblem.tooFar : ScoreProblem.needTwoPointLead;

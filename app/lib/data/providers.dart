@@ -11,9 +11,13 @@ final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => FakeAuthRepository(),
 );
 
-final sessionRepositoryProvider = Provider<SessionRepository>(
-  (ref) => FixtureSessionRepository(),
-);
+/// One repository per signed-in user, so signing out and in as someone else
+/// never shows the previous user's cached sessions (S1 review M7). Every
+/// session provider below depends on this, so they all reset together.
+final sessionRepositoryProvider = Provider<SessionRepository>((ref) {
+  ref.watch(authControllerProvider.select((p) => p?.id));
+  return FixtureSessionRepository();
+});
 
 /// All sessions, most recent first.
 final sessionsProvider = FutureProvider<List<Session>>(

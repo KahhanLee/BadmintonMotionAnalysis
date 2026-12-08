@@ -69,9 +69,21 @@ class _SaveSessionSheetState extends ConsumerState<SaveSessionSheet> {
           ? sample.where((s) => s.impactAt <= widget.duration).toList()
           : const [],
     );
-    await ref.read(sessionRepositoryProvider).saveSession(session);
-    ref.invalidate(sessionsProvider);
-    if (mounted) Navigator.of(context).pop(session.id);
+    try {
+      await ref.read(sessionRepositoryProvider).saveSession(session);
+      ref.invalidate(sessionsProvider);
+      if (mounted) Navigator.of(context).pop(session.id);
+    } on Exception {
+      // Keep the sheet open so nothing typed is lost (review M8).
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Couldn't save the session. Try again."),
+          ),
+        );
+      }
+    }
   }
 
   @override

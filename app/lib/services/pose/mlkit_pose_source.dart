@@ -64,14 +64,17 @@ class MlKitPoseSource implements LivePoseSource {
             ? ImageFormatGroup.nv21
             : ImageFormatGroup.bgra8888,
       );
-      await controller.initialize();
-      _camera = camera;
+      // Track the controller before initialize() so a failure (permission
+      // denied, camera busy) still releases it in stop() (review M1).
       _controller = controller;
+      _camera = camera;
+      await controller.initialize();
       _clock
         ..reset()
         ..start();
       await controller.startImageStream(_onImage);
     } on CameraException catch (e) {
+      await stop();
       throw PoseSourceException(_cameraMessage(e));
     }
   }
@@ -94,14 +97,21 @@ class MlKitPoseSource implements LivePoseSource {
       final input = _toInputImage(image, rotation);
       if (input == null) return;
       final poses = await _detector.processImage(input);
-      if (poses.isEmpty || _frames.isClosed) return;
+      if (_frames.isClosed) return;
+      // No person: emit an empty frame so the UI drops the skeleton and
+      // the framing badge instead of freezing the last pose (review M3).
       _frames.add(
-        _toPoseFrame(
-          poses.first,
-          image,
-          rotation,
-          mirror: camera.lensDirection == CameraLensDirection.front,
-        ),
+        poses.isEmpty
+            ? PoseFrame(
+                timestamp: _clock.elapsed,
+                landmarks: List.filled(PoseIndex.count, PoseLandmark.missing),
+              )
+            : _toPoseFrame(
+                poses.first,
+                image,
+                rotation,
+                mirror: camera.lensDirection == CameraLensDirection.front,
+              ),
       );
     } on Exception catch (e) {
       debugPrint('Pose detection failed: $e');
@@ -174,6 +184,8 @@ class MlKitPoseSource implements LivePoseSource {
     _ => "Couldn't open the camera (${e.code}).",
   };
 
+  /// Never throws: a failing stop must not block a later start or dispose
+  /// (review M2).
   @override
   Future<void> stop() async {
     final controller = _controller;
@@ -181,16 +193,28 @@ class MlKitPoseSource implements LivePoseSource {
     _camera = null;
     _clock.stop();
     if (controller == null) return;
-    if (controller.value.isStreamingImages) {
-      await controller.stopImageStream();
+    try {
+      if (controller.value.isStreamingImages) {
+        await controller.stopImageStream();
+      }
+    } on CameraException catch (e) {
+      debugPrint('stopImageStream failed: ${e.code}');
     }
-    await controller.dispose();
+    try {
+      await controller.dispose();
+    } on CameraException catch (e) {
+      debugPrint('Camera dispose failed: ${e.code}');
+    }
   }
 
   @override
   Future<void> dispose() async {
     await stop();
     await _frames.close();
+    // Let an in-flight processImage finish before closing the detector.
+    for (var i = 0; _busy && i < 50; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
     await _detector.close();
   }
 

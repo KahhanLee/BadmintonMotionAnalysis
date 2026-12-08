@@ -122,6 +122,11 @@ Everything below is chosen to get those four things.
 - Keep `CLAUDE.md` short: stack, folder layout, commands, "don't add packages without asking".
 - Don't build features from the "Later" column until §0.1 is done.
 
+**Rules from the S1 code review:**
+- `profiles.skill_level` is a user-editable UI preference (it picks the tab bar). **Never use it in an RLS policy or access check.** Coach access to athletes (v1.1) needs a separate, server-controlled coach-athlete link table.
+- The S1 fake sign-in accepts any password and is compiled into release builds. Don't distribute a build before S5 replaces it with Supabase.
+- S5: profiles have no INSERT grant (rows come from the sign-up trigger), so the app must use `update(...).select()`, never `upsert`. Make sign-up errors non-enumerating, like Reset Password.
+
 **Open items from the S0 code review (handle in the named phase):**
 - **S5:** the router is rebuilt when the role changes. Once the role comes from auth, watch only the role (`select`), never the whole user object, or token refreshes will reset the tabs.
 - **S8:** bundle the fonts as assets (`assets/google_fonts/`) and turn off runtime fetching, so the app works offline and doesn't contact Google on first launch.

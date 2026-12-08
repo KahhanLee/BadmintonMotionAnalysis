@@ -19,6 +19,7 @@ Google sign-in is set up later (S5); it needs a Google Cloud OAuth client.
 **SQL Editor → New query**. Run every file in [`supabase/migrations/`](../supabase/migrations/) **in filename order**, each as its own query:
 1. `20261208000000_profiles.sql`: creates `public.profiles` with row-level security (each user sees only their own row) and a trigger that creates the profile on sign-up.
 2. `20261208000100_profiles_grants.sql`: gives signed-in users read access and lets them update only the editable fields. New Supabase projects don't grant API access to tables created in SQL, so without this every read fails with `permission denied for table profiles`.
+3. `20261208000200_profiles_hardening.sql`: caps the name length, stops the trigger functions being called through the API, and marks `skill_level` as a UI preference that must never be used for access control.
 
 ## 4. Create the test accounts
 **Authentication → Users → Add user → Create new user**, tick **Auto Confirm User**. Create these 5, all with the **same test password** of your choice:

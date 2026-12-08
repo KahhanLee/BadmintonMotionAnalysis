@@ -86,14 +86,20 @@ class SettingsAvatarButton extends ConsumerWidget {
       child: InkResponse(
         onTap: () => context.push(AppRoutes.settings),
         radius: 24,
-        child: CircleAvatar(
-          radius: 18,
-          backgroundColor: scheme.primary,
-          foregroundColor: scheme.onPrimary,
-          child: Text(
-            initialsOf(name ?? ''),
-            style: Theme.of(context).textTheme.labelLarge
-                ?.copyWith(color: scheme.onPrimary),
+        // 48 × 48 tap target around the 36 px avatar (accessibility minimum).
+        child: SizedBox.square(
+          dimension: 48,
+          child: Center(
+            child: CircleAvatar(
+              radius: 18,
+              backgroundColor: scheme.primary,
+              foregroundColor: scheme.onPrimary,
+              child: Text(
+                initialsOf(name ?? ''),
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(color: scheme.onPrimary),
+              ),
+            ),
           ),
         ),
       ),

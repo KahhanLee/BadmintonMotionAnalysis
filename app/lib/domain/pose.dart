@@ -61,7 +61,8 @@ abstract final class PoseIndex {
       rightHanded ? rightWrist : leftWrist;
 }
 
-/// One landmark, normalised to the upright, unmirrored image:
+/// One landmark, normalised to the upright image as the user sees it
+/// (front-camera frames are mirrored to match the preview):
 /// x and y in 0..1 from the top-left; visibility in 0..1.
 class PoseLandmark {
   const PoseLandmark(this.x, this.y, {this.z = 0, this.visibility = 1});
