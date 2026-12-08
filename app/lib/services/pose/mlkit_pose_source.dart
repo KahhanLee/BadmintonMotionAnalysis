@@ -1,0 +1,205 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:camera/camera.dart';
+import 'package:flutter/widgets.dart';
+import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart'
+    as mlkit;
+import 'package:shuttlesense/domain/pose.dart';
+import 'package:shuttlesense/services/pose/landmark_mapping.dart';
+import 'package:shuttlesense/services/pose/live_pose_source.dart';
+import 'package:shuttlesense/services/pose/pose_source_stub.dart';
+
+/// Android/iOS get ML Kit; desktop VMs (and `flutter test`) get the stub.
+LivePoseSource createPlatformPoseSource() =>
+    (Platform.isAndroid || Platform.isIOS)
+    ? MlKitPoseSource()
+    : const UnsupportedPoseSource();
+
+/// Live poses from the camera via Google ML Kit Pose Detection (stream
+/// mode, 33 BlazePose landmarks). Untested on a device until a phone is
+/// available (plan §0.3); the coordinate maths is unit-tested.
+class MlKitPoseSource implements LivePoseSource {
+  MlKitPoseSource()
+    : _detector = mlkit.PoseDetector(
+        options: mlkit.PoseDetectorOptions(
+          mode: mlkit.PoseDetectionMode.stream,
+          model: mlkit.PoseDetectionModel.base,
+        ),
+      );
+
+  final mlkit.PoseDetector _detector;
+  final _frames = StreamController<PoseFrame>.broadcast();
+  final _clock = Stopwatch();
+  CameraController? _controller;
+  CameraDescription? _camera;
+  bool _busy = false;
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Stream<PoseFrame> get frames => _frames.stream;
+
+  @override
+  Future<void> start({bool useFrontCamera = false}) async {
+    await stop();
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) {
+        throw const PoseSourceException('No camera found on this device.');
+      }
+      final wanted = useFrontCamera
+          ? CameraLensDirection.front
+          : CameraLensDirection.back;
+      final camera = cameras.firstWhere(
+        (c) => c.lensDirection == wanted,
+        orElse: () => cameras.first,
+      );
+      final controller = CameraController(
+        camera,
+        ResolutionPreset.medium,
+        enableAudio: false,
+        imageFormatGroup: Platform.isAndroid
+            ? ImageFormatGroup.nv21
+            : ImageFormatGroup.bgra8888,
+      );
+      await controller.initialize();
+      _camera = camera;
+      _controller = controller;
+      _clock
+        ..reset()
+        ..start();
+      await controller.startImageStream(_onImage);
+    } on CameraException catch (e) {
+      throw PoseSourceException(_cameraMessage(e));
+    }
+  }
+
+  Future<void> _onImage(CameraImage image) async {
+    // Drop frames while ML Kit is busy instead of queueing them (keeps
+    // latency low, plan KPI < 100 ms).
+    if (_busy || _frames.isClosed) return;
+    final controller = _controller;
+    final camera = _camera;
+    if (controller == null || camera == null) return;
+    _busy = true;
+    try {
+      final rotation = imageRotationDegrees(
+        sensorOrientation: camera.sensorOrientation,
+        deviceOrientation: controller.value.deviceOrientation,
+        isFrontCamera: camera.lensDirection == CameraLensDirection.front,
+        isAndroid: Platform.isAndroid,
+      );
+      final input = _toInputImage(image, rotation);
+      if (input == null) return;
+      final poses = await _detector.processImage(input);
+      if (poses.isEmpty || _frames.isClosed) return;
+      _frames.add(
+        _toPoseFrame(
+          poses.first,
+          image,
+          rotation,
+          mirror: camera.lensDirection == CameraLensDirection.front,
+        ),
+      );
+    } on Exception catch (e) {
+      debugPrint('Pose detection failed: $e');
+    } finally {
+      _busy = false;
+    }
+  }
+
+  mlkit.InputImage? _toInputImage(CameraImage image, int rotationDegrees) {
+    final rotation = mlkit.InputImageRotationValue.fromRawValue(
+      rotationDegrees,
+    );
+    final format = mlkit.InputImageFormatValue.fromRawValue(image.format.raw);
+    // ML Kit's Flutter plugin accepts one plane: NV21 (Android) or
+    // BGRA8888 (iOS), which is what the controller is configured for.
+    final validFormat =
+        format == mlkit.InputImageFormat.nv21 ||
+        format == mlkit.InputImageFormat.bgra8888;
+    if (rotation == null || format == null || !validFormat) return null;
+    if (image.planes.length != 1) return null;
+    final plane = image.planes.first;
+    return mlkit.InputImage.fromBytes(
+      bytes: plane.bytes,
+      metadata: mlkit.InputImageMetadata(
+        size: Size(image.width.toDouble(), image.height.toDouble()),
+        rotation: rotation,
+        format: format,
+        bytesPerRow: plane.bytesPerRow,
+      ),
+    );
+  }
+
+  PoseFrame _toPoseFrame(
+    mlkit.Pose pose,
+    CameraImage image,
+    int rotation, {
+    required bool mirror,
+  }) {
+    final landmarks = List<PoseLandmark>.filled(
+      PoseIndex.count,
+      PoseLandmark.missing,
+    );
+    pose.landmarks.forEach((type, lm) {
+      // ML Kit's enum follows the BlazePose order, so index == landmark id.
+      final index = type.index;
+      if (index >= PoseIndex.count) return;
+      final p = normalizeLandmark(
+        x: lm.x,
+        y: lm.y,
+        rawWidth: image.width.toDouble(),
+        rawHeight: image.height.toDouble(),
+        rotationDegrees: rotation,
+        mirror: mirror,
+      );
+      landmarks[index] = PoseLandmark(
+        p.x,
+        p.y,
+        z: lm.z,
+        visibility: lm.likelihood,
+      );
+    });
+    return PoseFrame(timestamp: _clock.elapsed, landmarks: landmarks);
+  }
+
+  static String _cameraMessage(CameraException e) => switch (e.code) {
+    'CameraAccessDenied' ||
+    'CameraAccessDeniedWithoutPrompt' ||
+    'CameraAccessRestricted' =>
+      'Camera permission is off. Allow camera access in system settings.',
+    _ => "Couldn't open the camera (${e.code}).",
+  };
+
+  @override
+  Future<void> stop() async {
+    final controller = _controller;
+    _controller = null;
+    _camera = null;
+    _clock.stop();
+    if (controller == null) return;
+    if (controller.value.isStreamingImages) {
+      await controller.stopImageStream();
+    }
+    await controller.dispose();
+  }
+
+  @override
+  Future<void> dispose() async {
+    await stop();
+    await _frames.close();
+    await _detector.close();
+  }
+
+  @override
+  Widget buildPreview() {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) {
+      return const SizedBox.expand();
+    }
+    return CameraPreview(controller);
+  }
+}

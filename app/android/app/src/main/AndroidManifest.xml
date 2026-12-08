@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- google_fonts now; Supabase and uploads from S5 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Live pose analysis (camera + ML Kit, S2) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application
         android:label="ShuttleSense"
         android:allowBackup="false"

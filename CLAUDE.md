@@ -19,7 +19,7 @@ Solo project. The current scope is **§0 Solo Resume MVP** in [docs/ShuttleSense
 
 ## Stack
 Flutter · Riverpod (`flutter_riverpod`) · go_router (`StatefulShellRoute`) · google_fonts · material_symbols_icons.
-Later phases: `fl_chart`, `supabase_flutter`, `camera`; pose via a `PoseDetector` interface (web: MediaPipe Tasks Vision JS through `dart:js_interop`; Android: `google_mlkit_pose_detection`). ML Kit and `tflite_flutter` do not run on web, so never import them outside their platform implementation.
+Also in use: `fl_chart`, `camera`, `google_mlkit_pose_detection` (Android only, behind `services/pose/live_pose_source.dart`). Later: `supabase_flutter`. Pose goes through the `LivePoseSource` interface (web: MediaPipe Tasks Vision JS through `dart:js_interop`, S2; Android/iOS: ML Kit). ML Kit and `tflite_flutter` do not run on web, so never import them outside their platform implementation.
 
 ## Rules
 - **Ask before adding a package** that isn't listed above.

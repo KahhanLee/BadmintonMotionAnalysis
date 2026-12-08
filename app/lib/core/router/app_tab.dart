@@ -63,11 +63,36 @@ AppTab startTabFor(UserRole role) => switch (role) {
   UserRole.coach => AppTab.roster,
 };
 
-/// Where to send [location] for a user of [role], or `null` to stay.
+/// Routes outside the tab bar.
+abstract final class AppRoutes {
+  static const signIn = '/auth';
+  static const resetPassword = '/auth/reset';
+  static const settings = '/settings';
+
+  /// Report for one session, opened from History. Lives under the History
+  /// tab so every role (coach included) can open it.
+  static String sessionReport(String sessionId) => '/history/$sessionId';
+
+  static String processing(String jobId) => '/upload/processing/$jobId';
+}
+
+bool _isOrUnder(String location, String path) =>
+    location == path || location.startsWith('$path/');
+
+/// Where to send [location], or `null` to stay.
 ///
-/// Anything outside the role's tabs (including `/`) goes to the start tab,
-/// e.g. a club player opening `/learn` lands on `/report`.
-String? redirectFor(String location, UserRole role) {
-  final allowed = tabsForRole(role).any((tab) => tab.owns(location));
+/// - Signed out ([role] is null): only the sign-in pages.
+/// - Signed in: the role's tabs (and their sub-routes) plus Settings.
+///   The sign-in pages and anything else (including `/`) go to the start
+///   tab, e.g. a club player opening `/learn` lands on `/report`.
+String? redirectFor(String location, UserRole? role) {
+  if (role == null) {
+    const open = [AppRoutes.signIn, AppRoutes.resetPassword];
+    return open.contains(location) ? null : AppRoutes.signIn;
+  }
+  final allowed =
+      !_isOrUnder(location, AppRoutes.signIn) &&
+      (tabsForRole(role).any((tab) => tab.owns(location)) ||
+          _isOrUnder(location, AppRoutes.settings));
   return allowed ? null : startTabFor(role).path;
 }

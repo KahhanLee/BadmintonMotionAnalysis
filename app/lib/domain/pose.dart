@@ -1,0 +1,93 @@
+/// Platform-neutral pose data. ML Kit (Android) and MediaPipe JS (web) both
+/// produce the same 33 BlazePose landmarks, so everything downstream
+/// (skeleton, speed, strokes) works on [PoseFrame] only (plan §0.3).
+library;
+
+/// BlazePose landmark indices. Use these names, never raw numbers
+/// (CLAUDE.md rule).
+abstract final class PoseIndex {
+  static const nose = 0;
+  static const leftShoulder = 11;
+  static const rightShoulder = 12;
+  static const leftElbow = 13;
+  static const rightElbow = 14;
+  static const leftWrist = 15;
+  static const rightWrist = 16;
+  static const leftHip = 23;
+  static const rightHip = 24;
+  static const leftKnee = 25;
+  static const rightKnee = 26;
+  static const leftAnkle = 27;
+  static const rightAnkle = 28;
+  static const leftHeel = 29;
+  static const rightHeel = 30;
+
+  static const count = 33;
+
+  /// Lines drawn by the skeleton overlay (plan §11.3).
+  static const bones = <(int, int)>[
+    (leftShoulder, rightShoulder),
+    (leftShoulder, leftElbow),
+    (leftElbow, leftWrist),
+    (rightShoulder, rightElbow),
+    (rightElbow, rightWrist),
+    (leftShoulder, leftHip),
+    (rightShoulder, rightHip),
+    (leftHip, rightHip),
+    (leftHip, leftKnee),
+    (leftKnee, leftAnkle),
+    (rightHip, rightKnee),
+    (rightKnee, rightAnkle),
+  ];
+
+  /// Joints drawn as dots.
+  static const joints = <int>[
+    leftShoulder,
+    rightShoulder,
+    leftElbow,
+    rightElbow,
+    leftWrist,
+    rightWrist,
+    leftHip,
+    rightHip,
+    leftKnee,
+    rightKnee,
+    leftAnkle,
+    rightAnkle,
+  ];
+
+  /// The racket-hand wrist for a player.
+  static int racketWrist({required bool rightHanded}) =>
+      rightHanded ? rightWrist : leftWrist;
+}
+
+/// One landmark, normalised to the upright, unmirrored image:
+/// x and y in 0..1 from the top-left; visibility in 0..1.
+class PoseLandmark {
+  const PoseLandmark(this.x, this.y, {this.z = 0, this.visibility = 1});
+
+  /// A landmark the detector didn't return.
+  static const missing = PoseLandmark(0, 0, visibility: 0);
+
+  final double x;
+  final double y;
+  final double z;
+  final double visibility;
+
+  bool get isVisible => visibility > PoseFrame.visibilityThreshold;
+}
+
+/// One detected pose at a point in time.
+class PoseFrame {
+  PoseFrame({required this.timestamp, required List<PoseLandmark> landmarks})
+    : assert(landmarks.length == PoseIndex.count, 'expected 33 landmarks'),
+      landmarks = List.unmodifiable(landmarks);
+
+  /// Landmarks below this are treated as not visible (plan §3.5).
+  static const visibilityThreshold = 0.5;
+
+  final Duration timestamp;
+  final List<PoseLandmark> landmarks;
+
+  PoseLandmark operator [](int index) => landmarks[index];
+}

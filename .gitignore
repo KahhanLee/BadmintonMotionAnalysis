@@ -50,3 +50,6 @@ worker/tmp/
 *.h5
 *.pt
 *.onnx
+
+# Local tool output (contains absolute local paths)
+graphify-out/

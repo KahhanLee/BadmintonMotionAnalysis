@@ -1,19 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shuttlesense/domain/user_role.dart';
+import 'package:shuttlesense/features/auth/auth_controller.dart';
 
-/// The signed-in user's role. Until auth exists (phase S5) it is held in
-/// memory and can be switched from the dev role switcher.
-final currentRoleProvider = NotifierProvider<CurrentRoleNotifier, UserRole>(
-  CurrentRoleNotifier.new,
+/// The signed-in user's role, or null when signed out.
+///
+/// Uses `select` so only a role change (not e.g. a speed-unit edit) rebuilds
+/// the router (S0 review note for S5).
+final currentRoleProvider = Provider<UserRole?>(
+  (ref) => ref.watch(authControllerProvider.select((p) => p?.role)),
 );
-
-class CurrentRoleNotifier extends Notifier<UserRole> {
-  CurrentRoleNotifier([this._initialRole = UserRole.club]);
-
-  final UserRole _initialRole;
-
-  @override
-  UserRole build() => _initialRole;
-
-  void select(UserRole role) => state = role;
-}

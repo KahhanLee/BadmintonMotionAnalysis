@@ -73,6 +73,26 @@ abstract final class AppTheme {
   }
 }
 
+/// Keeps overlays on video and camera frames dark in both themes.
+///
+/// Those overlays use the `inverse*` colours, which flip to light in dark
+/// mode; video stays dark, so this pins them to the light scheme's (dark)
+/// inverse colours.
+class VideoOverlayTheme extends StatelessWidget {
+  const VideoOverlayTheme({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(colorScheme: AppColors.lightScheme),
+      child: child,
+    );
+  }
+}
+
 /// Shortcuts for the ShuttleSense theme extensions.
 ///
 /// Both extensions are always registered by [AppTheme]. A missing one is a

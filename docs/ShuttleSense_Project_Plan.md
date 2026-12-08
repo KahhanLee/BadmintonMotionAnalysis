@@ -128,9 +128,9 @@ Everything below is chosen to get those four things.
 - **S8:** before publishing a release build, remove the debug role switcher's dependence on `kDebugMode` only if a demo needs all three roles.
 
 ### 0.8 Progress tracker (solo)
-- [ ] S0 Setup
-- [ ] S1 Static UI
-- [ ] S2 Live pose
+- [x] S0 Setup (2026-12-08)
+- [x] S1 Static UI (2026-12-08): 10 MVP screens + coach placeholder on fixtures, fake auth with the 5 Supabase test accounts, 109 tests
+- [~] S2 Live pose: `LivePoseSource` interface, ML Kit Android source, skeleton painter, FPS meter, framing check done; web MediaPipe JS source and video-file input still to do; ML Kit untested on a device
 - [ ] S3 Swing speed
 - [ ] S4 Strokes (data recorded / baseline / GRU / TFLite on device)
 - [ ] S5 Auth + data

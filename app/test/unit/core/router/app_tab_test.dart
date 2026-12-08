@@ -55,21 +55,42 @@ void main() {
     });
   });
 
-  group('redirectFor', () {
+  group('redirectFor when signed out', () {
+    test('allows only the sign-in pages', () {
+      expect(redirectFor('/auth', null), isNull);
+      expect(redirectFor('/auth/reset', null), isNull);
+    });
+
+    test('sends everything else to sign-in', () {
+      expect(redirectFor('/', null), '/auth');
+      expect(redirectFor('/report', null), '/auth');
+      expect(redirectFor('/settings', null), '/auth');
+    });
+  });
+
+  group('redirectFor when signed in', () {
     test('sends the root path to the start tab', () {
       expect(redirectFor('/', UserRole.beginner), '/learn');
       expect(redirectFor('/', UserRole.club), '/report');
       expect(redirectFor('/', UserRole.coach), '/coach');
     });
 
-    test('leaves paths of the role tabs alone', () {
-      expect(redirectFor('/live', UserRole.club), isNull);
-      expect(redirectFor('/learn', UserRole.beginner), isNull);
-      expect(redirectFor('/coach', UserRole.coach), isNull);
+    test('leaves the sign-in pages for the start tab', () {
+      expect(redirectFor('/auth', UserRole.club), '/report');
+      expect(redirectFor('/auth/reset', UserRole.coach), '/coach');
     });
 
-    test('allows sub-routes of a tab', () {
-      expect(redirectFor('/report/abc-123', UserRole.club), isNull);
+    test('allows the role tabs, their sub-routes and Settings', () {
+      expect(redirectFor('/live', UserRole.club), isNull);
+      expect(redirectFor('/learn', UserRole.beginner), isNull);
+      expect(redirectFor('/upload/processing/job-1', UserRole.club), isNull);
+      expect(redirectFor('/settings', UserRole.coach), isNull);
+    });
+
+    test('lets every role open a session report under History', () {
+      for (final role in UserRole.values) {
+        expect(redirectFor(AppRoutes.sessionReport('abc'), role), isNull);
+      }
     });
 
     test('sends tabs of another role to the start tab', () {
@@ -80,6 +101,7 @@ void main() {
 
     test('does not treat a shared prefix as a sub-route', () {
       expect(redirectFor('/livestream', UserRole.club), '/report');
+      expect(redirectFor('/settingsx', UserRole.club), '/report');
     });
   });
 }
