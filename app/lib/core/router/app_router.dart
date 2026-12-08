@@ -8,13 +8,22 @@ import 'package:shuttlesense/widgets/tab_placeholder_screen.dart';
 
 /// The app router. It is rebuilt when the role changes, because each role
 /// has a different set of tab branches (plan §2.1).
+///
+/// S5 note: when the role comes from auth/profile state, watch only the role
+/// (e.g. `profileProvider.select((p) => p?.role)`), never the whole user
+/// object, or every token refresh would rebuild the router and reset tabs.
 final routerProvider = Provider<GoRouter>((ref) {
   final role = ref.watch(currentRoleProvider);
   final tabs = tabsForRole(role);
+  final startPath = startTabFor(role).path;
 
   final router = GoRouter(
-    initialLocation: startTabFor(role).path,
+    initialLocation: startPath,
     redirect: (context, state) => redirectFor(state.uri.path, role),
+    // A path that passes the redirect but matches no route (e.g. a sub-route
+    // that doesn't exist yet) goes to the start tab, not go_router's
+    // "Page Not Found" screen.
+    onException: (context, state, router) => router.go(startPath),
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>

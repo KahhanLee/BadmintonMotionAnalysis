@@ -1,0 +1,12 @@
+# Keep LF in the repo and working tree so `dart format --set-exit-if-changed`
+# gives the same result on Windows and on Linux CI.
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.ttf binary
+*.otf binary
+*.jar binary
+*.tflite binary
+*.task binary

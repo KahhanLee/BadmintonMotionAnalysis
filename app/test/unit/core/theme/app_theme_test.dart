@@ -5,6 +5,10 @@ import 'package:shuttlesense/core/theme/app_fonts.dart';
 import 'package:shuttlesense/core/theme/app_theme.dart';
 import 'package:shuttlesense/core/theme/app_typography.dart';
 
+TextStyle _tagHeading(TextStyle s) => s.copyWith(fontFamily: 'heading');
+
+TextStyle _tagBody(TextStyle s) => s.copyWith(fontFamily: 'body');
+
 void main() {
   group('AppTheme.light', () {
     final theme = AppTheme.light(AppFonts.system);
@@ -20,6 +24,44 @@ void main() {
     test('registers the extra colours and mono styles', () {
       expect(theme.extension<AppExtraColors>(), AppExtraColors.light);
       expect(theme.extension<AppMonoStyles>(), isNotNull);
+    });
+
+    test('sets all 15 text styles so no widget falls back to Roboto', () {
+      final t = appTextTheme(AppFonts.system);
+      final slots = {
+        'displayLarge': t.displayLarge,
+        'displayMedium': t.displayMedium,
+        'displaySmall': t.displaySmall,
+        'headlineLarge': t.headlineLarge,
+        'headlineMedium': t.headlineMedium,
+        'headlineSmall': t.headlineSmall,
+        'titleLarge': t.titleLarge,
+        'titleMedium': t.titleMedium,
+        'titleSmall': t.titleSmall,
+        'bodyLarge': t.bodyLarge,
+        'bodyMedium': t.bodyMedium,
+        'bodySmall': t.bodySmall,
+        'labelLarge': t.labelLarge,
+        'labelMedium': t.labelMedium,
+        'labelSmall': t.labelSmall,
+      };
+      slots.forEach((name, style) {
+        expect(style?.fontSize, isNotNull, reason: name);
+      });
+    });
+
+    test('heading and body slots use the matching font applier', () {
+      String? fam(TextStyle s) => s.fontFamily;
+      const tagged = AppFonts(
+        heading: _tagHeading,
+        body: _tagBody,
+        mono: _tagBody,
+      );
+      final t = appTextTheme(tagged);
+      expect(fam(t.titleLarge!), 'heading');
+      expect(fam(t.headlineSmall!), 'heading');
+      expect(fam(t.bodyLarge!), 'body');
+      expect(fam(t.labelMedium!), 'body');
     });
 
     test('maps headline-lg to 24px bold', () {

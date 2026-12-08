@@ -122,6 +122,11 @@ Everything below is chosen to get those four things.
 - Keep `CLAUDE.md` short: stack, folder layout, commands, "don't add packages without asking".
 - Don't build features from the "Later" column until §0.1 is done.
 
+**Open items from the S0 code review (handle in the named phase):**
+- **S5:** the router is rebuilt when the role changes. Once the role comes from auth, watch only the role (`select`), never the whole user object, or token refreshes will reset the tabs.
+- **S8:** bundle the fonts as assets (`assets/google_fonts/`) and turn off runtime fetching, so the app works offline and doesn't contact Google on first launch.
+- **S8:** before publishing a release build, remove the debug role switcher's dependence on `kDebugMode` only if a demo needs all three roles.
+
 ### 0.8 Progress tracker (solo)
 - [ ] S0 Setup
 - [ ] S1 Static UI

@@ -10,13 +10,43 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 
-# Secrets
+# Secrets and service config
 .env
 .env.*
 !.env.example
+env.json
+secrets.json
+*.secrets.json
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+supabase/.env
+supabase/.temp/
+*.pem
+*.p12
+*.p8
+*.jks
+*.keystore
+key.properties
+*.mobileprovision
+.claude/settings.local.json
 
-# ML data and model artefacts (large; use Git LFS or cloud storage)
-ml/data/raw/
-ml/data/processed/
+# Videos: recordings of real people must never be committed (privacy).
+# Add a negation (e.g. !docs/demo.mp4) only for a deliberate demo clip.
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+
+# ML data, pose dumps and model artefacts (large; use cloud storage)
+ml/data/**
+!ml/data/**/.gitkeep
+worker/tmp/
 *.npy
+*.npz
+*.pkl
+*.parquet
 *.h5
+*.pt
+*.onnx

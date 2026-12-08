@@ -74,11 +74,22 @@ abstract final class AppTheme {
 }
 
 /// Shortcuts for the ShuttleSense theme extensions.
+///
+/// Both extensions are always registered by [AppTheme]. A missing one is a
+/// programming error (e.g. a nested Theme that dropped `extensions`), so it
+/// fails loudly instead of silently showing light-mode colours.
 extension AppThemeContext on BuildContext {
-  AppExtraColors get extraColors =>
-      Theme.of(this).extension<AppExtraColors>() ?? AppExtraColors.light;
+  AppExtraColors get extraColors => _require<AppExtraColors>();
 
-  AppMonoStyles get monoStyles =>
-      Theme.of(this).extension<AppMonoStyles>() ??
-      AppMonoStyles.from(AppFonts.system);
+  AppMonoStyles get monoStyles => _require<AppMonoStyles>();
+
+  T _require<T extends ThemeExtension<T>>() {
+    final extension = Theme.of(this).extension<T>();
+    if (extension == null) {
+      throw StateError(
+        '$T is missing from the theme. Use AppTheme.light/dark.',
+      );
+    }
+    return extension;
+  }
 }

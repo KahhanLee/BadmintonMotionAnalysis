@@ -17,16 +17,28 @@ TextStyle _token(
 }
 
 /// Material text theme mapped from the Stitch `fontSize` tokens.
+///
+/// All 15 slots are set so Material widgets (AppBar uses titleLarge,
+/// TextField uses bodyLarge, dialogs use headlineSmall) never fall back to
+/// Roboto. Slots marked "derived" have no Stitch token and sit between the
+/// neighbouring tokens.
 TextTheme appTextTheme(AppFonts fonts) {
   return TextTheme(
     displayLarge: fonts.heading(_token(40, 44, -0.5, FontWeight.w700)),
     displayMedium: fonts.heading(_token(32, 36, -0.25, FontWeight.w700)),
+    // derived
+    displaySmall: fonts.heading(_token(28, 34, -0.2, FontWeight.w700)),
     headlineLarge: fonts.heading(_token(24, 30, -0.2, FontWeight.w700)),
     headlineMedium: fonts.heading(_token(20, 26, -0.1, FontWeight.w600)),
+    headlineSmall: fonts.heading(_token(18, 24, 0, FontWeight.w600)), // derived
+    titleLarge: fonts.heading(_token(18, 24, 0, FontWeight.w600)), // derived
     titleMedium: fonts.heading(_token(16, 22, 0, FontWeight.w600)),
+    titleSmall: fonts.heading(_token(14, 20, 0, FontWeight.w600)), // derived
+    bodyLarge: fonts.body(_token(16, 24, 0, FontWeight.w400)), // derived
     bodyMedium: fonts.body(_token(14, 21, 0, FontWeight.w400)),
     bodySmall: fonts.body(_token(12, 18, 0.1, FontWeight.w400)),
     labelLarge: fonts.body(_token(14, 18, 0.1, FontWeight.w600)),
+    labelMedium: fonts.body(_token(12, 16, 0.2, FontWeight.w600)), // derived
     labelSmall: fonts.body(_token(11, 14, 0.3, FontWeight.w600)),
   );
 }
