@@ -1,0 +1,22 @@
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Python (worker/, ml/)
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# ML data and model artefacts (large; use Git LFS or cloud storage)
+ml/data/raw/
+ml/data/processed/
+*.npy
+*.h5

@@ -1,0 +1,425 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Strength &amp; Skill Training — ShuttleSense AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#E85D2A',
+        'success': '#106B4E',
+        'warning': '#D97706',
+        'light-primary': '#005139',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F6B4E',
+        'light-on-primary-container': '#97E8C4',
+        'light-secondary': '#AC3500',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FC6B37',
+        'light-on-secondary-container': '#5D1900',
+        'light-tertiary': '#75312E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#924844',
+        'light-on-tertiary-container': '#FFCCC8',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7FAF6',
+        'light-on-background': '#181D1A',
+        'light-surface': '#F7FAF6',
+        'light-surface-dim': '#D7DBD7',
+        'light-surface-bright': '#F7FAF6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F0',
+        'light-surface-container': '#EBEFEA',
+        'light-surface-container-high': '#E5E9E5',
+        'light-surface-container-highest': '#E0E3DF',
+        'light-on-surface': '#181D1A',
+        'light-surface-variant': '#DAE5DD',
+        'light-on-surface-variant': '#3F4943',
+        'light-outline': '#6F7A73',
+        'light-outline-variant': '#BEC9C1',
+        'light-inverse-surface': '#2D312F',
+        'light-inverse-on-surface': '#EEF2ED',
+        'light-inverse-primary': '#86D7B3',
+        'dark-primary': '#86D7B3',
+        'dark-on-primary': '#003827',
+        'dark-primary-container': '#0F6B4E',
+        'dark-on-primary-container': '#97E8C4',
+        'dark-secondary': '#FFB59D',
+        'dark-on-secondary': '#5D1800',
+        'dark-secondary-container': '#B03600',
+        'dark-on-secondary-container': '#FFD3C5',
+        'dark-tertiary': '#FFB3AE',
+        'dark-on-tertiary': '#581C1A',
+        'dark-tertiary-container': '#924844',
+        'dark-on-tertiary-container': '#FFCCC8',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#101412',
+        'dark-on-background': '#E0E3DF',
+        'dark-surface': '#101412',
+        'dark-surface-dim': '#101412',
+        'dark-surface-bright': '#363A37',
+        'dark-surface-container-lowest': '#0B0F0D',
+        'dark-surface-container-low': '#181D1A',
+        'dark-surface-container': '#1C211E',
+        'dark-surface-container-high': '#272B28',
+        'dark-surface-container-highest': '#313633',
+        'dark-on-surface': '#E0E3DF',
+        'dark-surface-variant': '#3F4943',
+        'dark-on-surface-variant': '#BEC9C1',
+        'dark-outline': '#88938C',
+        'dark-outline-variant': '#3F4943',
+        'dark-inverse-surface': '#E0E3DF',
+        'dark-inverse-on-surface': '#2D312F',
+        'dark-inverse-primary': '#106B4E',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Mona Sans"', 'sans-serif'],
+        'headline': ['"Mona Sans"', 'sans-serif'],
+        'title': ['"Mona Sans"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&amp;family=Mona+Sans:wght@600;700&amp;family=Source+Code+Pro:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-light-surface flex flex-col justify-between pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Contextual Header -->
+    <header class="px-page-margin pt-4 pb-3 flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../history-progress/HistoryProgress.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to Progress" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface transition-colors duration-state-change hover:bg-light-surface-container-high">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <div>
+          <h1 class="font-headline text-headline-lg text-light-on-surface leading-tight" data-design-text-token="headline-lg">Improve</h1>
+          <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Marcus Tan · Personalized plan</p>
+        </div>
+      </div>
+      <span class="px-2.5 py-1 rounded-full bg-light-surface-variant text-light-primary font-label text-label-sm" data-design-text-token="label-sm">
+        Week 6
+      </span>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-page-margin flex flex-col gap-gutter-md flex-1">
+
+      <!-- AI Motion Diagnostic & Plan Builder Card -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[18px] text-light-secondary" aria-hidden="true">bolt</span>
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">AI Improve Plan</h2>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-light-secondary text-light-on-secondary font-label text-label-sm" data-design-text-token="label-sm">48 strokes analyzed</span>
+        </header>
+        <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+          From Evening Club Sparring: smash elbow extension dropped 11° in late rallies and recovery split averaged 0.48s.
+        </p>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="rounded-md bg-light-surface-container-low p-2.5 flex flex-col gap-0.5">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Impact elbow</span>
+            <span class="font-mono text-mono-md text-light-secondary tabular-nums" data-design-text-token="mono-md">162° / 173°</span>
+          </div>
+          <div class="rounded-md bg-light-surface-container-low p-2.5 flex flex-col gap-0.5">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Split recovery</span>
+            <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">0.48s avg</span>
+          </div>
+        </div>
+
+        <!-- Generated 2-Week AI Schedule -->
+        <div id="aiPlanSchedule" class="rounded-md bg-light-surface-container-low p-3 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-primary" data-design-text-token="label-sm">2-Week Focus Schedule</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">Target +12 km/h</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Mon · Overhead Pronation (10m) + Med-Ball Throw</p>
+          <p class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Wed · 6-Corner Split-Step (12m) + Split Squats</p>
+          <p class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Fri · Net Tumbling (8m) + Forearm Band</p>
+        </div>
+
+        <button id="buildPlanBtn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-2.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-colors duration-state-change hover:bg-light-primary-container">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+          <span id="buildPlanLabel" data-design-text-token="label-lg">Rebuild Plan from Latest Session</span>
+        </button>
+      </article>
+
+      <!-- Segmented Tabs: Skill Drills vs Strength -->
+      <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="w-full">
+        <div role="tablist" aria-label="Training categories" class="grid grid-cols-2 p-1 rounded-full bg-light-surface-container">
+          <button role="tab" id="tab-skills" aria-selected="true" aria-controls="panel-skills" tabindex="0" class="py-2 px-gutter-md rounded-full bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Skill Drills</span>
+          </button>
+          <button role="tab" id="tab-strength" aria-selected="false" aria-controls="panel-strength" tabindex="-1" class="py-2 px-gutter-md rounded-full text-light-on-surface-variant font-label text-label-lg transition-colors duration-state-change hover:text-light-on-surface">
+            <span data-design-text-token="label-lg">Strength</span>
+          </button>
+        </div>
+
+        <!-- Panel 1: Court Skill Drills with Video Demo -->
+        <div role="tabpanel" id="panel-skills" aria-labelledby="tab-skills" tabindex="0" class="pt-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center gap-gutter-xs overflow-x-auto pb-1">
+            <button data-component-id="chip-filter-selected" data-component-type="chip" data-component-variant="filter" aria-pressed="true" type="button" class="shrink-0 px-3 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm">
+              <span data-design-text-token="label-sm">All (3)</span>
+            </button>
+            <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="shrink-0 px-3 py-1.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">
+              <span data-design-text-token="label-sm">Smash</span>
+            </button>
+            <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="shrink-0 px-3 py-1.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">
+              <span data-design-text-token="label-sm">Footwork</span>
+            </button>
+            <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="shrink-0 px-3 py-1.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">
+              <span data-design-text-token="label-sm">Net Play</span>
+            </button>
+          </div>
+
+          <!-- Drill 1 with Coaching Video -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-lg bg-light-surface-container-low p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="relative w-full aspect-video rounded-md overflow-hidden bg-light-inverse-surface">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrC2T9bnQYasG21JAnnnWMbDiNAgjlCACvKJRpjCd_T0ww7GNVPY8LtgPo_mrAxh0AytNOt9q_xdBog7ICmulHugVAv84e3UIF80wv__3y-m7e-6ysHZq4el-9WsMXx4U6hw-oGZzixXpK0yIRZOdHhlO7kpvDtJPC6seIYKUz3kW5qRS4XSDAxMsBzyHU23vUk7L-OkFaD0_qMSoZh8ODxUVczrOBgOP3vIsy0-UJJ6eA264HS42N1GNdWySYIuntOlpg" alt="Coach demonstrating overhead smash pronation drill" class="w-full h-full object-cover">
+              <div class="absolute inset-0 bg-light-inverse-surface/25 flex items-center justify-center">
+                <button type="button" aria-label="Play drill video" class="w-11 h-11 rounded-full bg-light-surface-container-lowest/95 text-light-primary flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[24px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+                </button>
+              </div>
+              <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-light-inverse-surface/85 text-light-inverse-on-surface font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">01:45</span>
+            </div>
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Shadow Overhead Pronation</h3>
+                <p class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">10 min · 3 × 12 swings</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Smash</span>
+            </header>
+            <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+              Snap forearm through full elbow extension at highest contact point without dropping the non-racket shoulder.
+            </p>
+            <footer class="flex items-center justify-end pt-1">
+              <a href="../live-camera-analysis/LiveCameraAnalysis.html" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change hover:bg-light-primary-container">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">videocam</span>
+                <span data-design-text-token="label-sm">Track with Live Cam</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Drill 2 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-xs">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">6-Corner Split-Step Shadow</h3>
+                <p class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">12 min · 4 × 45s</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Footwork</span>
+            </header>
+            <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+              Time your split-step landing before pushing off to rear forehand and backhand corners.
+            </p>
+          </article>
+
+          <!-- Drill 3 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-lg bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-xs">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Tight Spinning Net Tumbling</h3>
+                <p class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">8 min · 3 × 15 shuttles</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Net Play</span>
+            </header>
+            <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+              Relax grip pressure until contact, slicing across the cork for low tape clearance.
+            </p>
+          </article>
+        </div>
+
+        <!-- Panel 2: Physical Strength & Conditioning with Video Demo -->
+        <div role="tabpanel" id="panel-strength" aria-labelledby="tab-strength" tabindex="0" hidden class="pt-gutter-md flex flex-col gap-gutter-sm">
+          <article class="rounded-lg bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="relative w-full aspect-video rounded-md overflow-hidden bg-light-inverse-surface">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCKu_hGv1sqaxYL--nSnxpYbwL5KoEKK3d8vzJnw4mN_jWGaleu_5q29DNCuXvUDJE0XBad8nLKPZCTiwOxfqtMSDMBbckhiaPpIOlDMtU71M49tF8peVF33C0h4vskNC_JLPbSBHtoWVf5e4aoc34PyrZN7m9rmz41I4kEZGoLBVW5lK4r8N5EbWx33H3ak80D6QHPi3iTsu2ER5tnjeDMiBU0x5hBlxuYnnC6_mftYoTwPJCnTbtufkNSPEOiRfo" alt="Athlete performing rotational medicine ball throw for smash power" class="w-full h-full object-cover">
+              <div class="absolute inset-0 bg-light-inverse-surface/25 flex items-center justify-center">
+                <button type="button" aria-label="Play strength exercise video" class="w-11 h-11 rounded-full bg-light-surface-container-lowest/95 text-light-primary flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[24px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+                </button>
+              </div>
+              <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-light-inverse-surface/85 text-light-inverse-on-surface font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">02:10</span>
+            </div>
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Rotational Med-Ball Throw</h3>
+                <p class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">3 × 10 reps · 3 kg</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Core Power</span>
+            </header>
+            <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+              Builds hip-to-shoulder kinetic chain torque for faster overhead smash acceleration.
+            </p>
+          </article>
+
+          <article class="rounded-lg bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-xs">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Explosive Lunge Split Squat</h3>
+                <p class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">3 × 8 / leg · Bodyweight</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Leg Strength</span>
+            </header>
+            <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+              Improves braking stability on deep net lunges and speeds up recovery push-off.
+            </p>
+          </article>
+
+          <article class="rounded-lg bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-xs">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Forearm Pronation Band</h3>
+                <p class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">3 × 15 reps · Light Band</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Wrist &amp; Arm</span>
+            </header>
+            <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+              Strengthens rotator cuff and forearm snap for crisp late-game drives and clears.
+            </p>
+          </article>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Persistent Bottom Navigation Bar -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-30 bg-light-surface-container-lowest border-t border-light-outline-variant px-1 py-2 grid grid-cols-5 gap-0.5">
+      <a href="../live-camera-analysis/LiveCameraAnalysis.html" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-full text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="px-2.5 py-0.5 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">videocam</span>
+        </span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Live</span>
+      </a>
+      <a href="../video-upload-calibration/VideoUploadCalibration.html" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-full text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="px-2.5 py-0.5 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">upload_file</span>
+        </span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Upload</span>
+      </a>
+      <a href="../session-report/SessionReport.html" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-full text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="px-2.5 py-0.5 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">analytics</span>
+        </span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Report</span>
+      </a>
+      <a href="../training-drills/TrainingDrills.html" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-full text-light-primary">
+        <span class="px-2.5 py-0.5 rounded-full bg-light-surface-variant flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">fitness_center</span>
+        </span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Improve</span>
+      </a>
+      <a href="../history-progress/HistoryProgress.html" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-full text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="px-2.5 py-0.5 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">history</span>
+        </span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">History</span>
+      </a>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      var tabSkills = document.getElementById('tab-skills');
+      var tabStrength = document.getElementById('tab-strength');
+      var panelSkills = document.getElementById('panel-skills');
+      var panelStrength = document.getElementById('panel-strength');
+      var buildBtn = document.getElementById('buildPlanBtn');
+      var buildLabel = document.getElementById('buildPlanLabel');
+
+      function activateTab(isSkills) {
+        tabSkills.setAttribute('aria-selected', String(isSkills));
+        tabStrength.setAttribute('aria-selected', String(!isSkills));
+        if (isSkills) {
+          tabSkills.className = 'py-2 px-gutter-md rounded-full bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg transition-colors duration-state-change';
+          tabStrength.className = 'py-2 px-gutter-md rounded-full text-light-on-surface-variant font-label text-label-lg transition-colors duration-state-change hover:text-light-on-surface';
+          panelSkills.removeAttribute('hidden');
+          panelStrength.setAttribute('hidden', '');
+        } else {
+          tabStrength.className = 'py-2 px-gutter-md rounded-full bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg transition-colors duration-state-change';
+          tabSkills.className = 'py-2 px-gutter-md rounded-full text-light-on-surface-variant font-label text-label-lg transition-colors duration-state-change hover:text-light-on-surface';
+          panelStrength.removeAttribute('hidden');
+          panelSkills.setAttribute('hidden', '');
+        }
+      }
+
+      if (tabSkills && tabStrength) {
+        tabSkills.addEventListener('click', function () { activateTab(true); });
+        tabStrength.addEventListener('click', function () { activateTab(false); });
+      }
+
+      if (buildBtn && buildLabel) {
+        buildBtn.addEventListener('click', function () {
+          buildLabel.textContent = 'Plan Updated from Evening Club Sparring';
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>
