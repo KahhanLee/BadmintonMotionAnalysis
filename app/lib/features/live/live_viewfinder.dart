@@ -16,12 +16,22 @@ class LiveViewfinder extends StatelessWidget {
     required this.rightHanded,
     required this.calibrated,
     required this.banner,
+    this.previewAspectRatio,
     this.message,
+    this.onRetry,
+    this.isVideoFile = false,
     super.key,
   });
 
-  /// Camera preview, or null in demo mode.
+  /// The viewfinder's own shape (Stitch mock-up).
+  static const frameAspectRatio = 3 / 4;
+
+  /// Camera or video preview, or null in demo mode.
   final Widget? preview;
+
+  /// Width ÷ height of [preview]. The picture and skeleton are fitted
+  /// inside the 3:4 frame at this ratio so they line up; null fills it.
+  final double? previewAspectRatio;
   final PoseFrame? frame;
   final bool rightHanded;
   final bool calibrated;
@@ -31,6 +41,13 @@ class LiveViewfinder extends StatelessWidget {
 
   /// Shown in the middle, e.g. a camera error.
   final String? message;
+
+  /// Shows a "Try again" button under [message] when set.
+  final VoidCallback? onRetry;
+
+  /// A recorded video: the framing pill uses neutral wording because the
+  /// user can't move the camera.
+  final bool isVideoFile;
 
   @override
   Widget build(BuildContext context) =>
@@ -42,35 +59,41 @@ class LiveViewfinder extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: AspectRatio(
-        aspectRatio: 3 / 4,
+        aspectRatio: frameAspectRatio,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ColoredBox(
-              color: scheme.inverseSurface,
-              child:
+            ColoredBox(color: scheme.inverseSurface),
+            _fitted(
+              Stack(
+                fit: StackFit.expand,
+                children: [
                   preview ??
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          scheme.primaryContainer,
-                          scheme.inverseSurface,
-                        ],
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              scheme.primaryContainer,
+                              scheme.inverseSurface,
+                            ],
+                          ),
+                        ),
+                      ),
+                  CustomPaint(
+                    painter: SkeletonPainter(
+                      frame: frame,
+                      boneColor: scheme.inversePrimary,
+                      jointColor: Colors.white,
+                      jointOutline: scheme.primary,
+                      highlightColor: scheme.secondaryContainer,
+                      highlightIndex: PoseIndex.racketWrist(
+                        rightHanded: rightHanded,
                       ),
                     ),
                   ),
-            ),
-            CustomPaint(
-              painter: SkeletonPainter(
-                frame: frame,
-                boneColor: scheme.inversePrimary,
-                jointColor: Colors.white,
-                jointOutline: scheme.primary,
-                highlightColor: scheme.secondaryContainer,
-                highlightIndex: PoseIndex.racketWrist(rightHanded: rightHanded),
+                ],
               ),
             ),
             Positioned(
@@ -84,7 +107,7 @@ class LiveViewfinder extends StatelessWidget {
                 children: [
                   Flexible(
                     child: HudPill(
-                      label: framing.label,
+                      label: isVideoFile ? framing.videoLabel : framing.label,
                       dotColor: framing.isOptimal
                           ? scheme.inversePrimary
                           : context.extraColors.warning,
@@ -107,17 +130,46 @@ class LiveViewfinder extends StatelessWidget {
               Center(
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.gutterLg),
-                  child: Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: scheme.onInverseSurface),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        message,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: scheme.onInverseSurface),
+                      ),
+                      if (onRetry != null) ...[
+                        const SizedBox(height: AppSpacing.gutterSm),
+                        FilledButton.tonal(
+                          onPressed: onRetry,
+                          child: const Text('Try again'),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
             Positioned(left: 12, right: 12, bottom: 12, child: banner),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Fits the picture and skeleton to the video's ratio, and clips them:
+  /// MediaPipe extrapolates joints outside the picture (e.g. shoulders below
+  /// a close webcam), which must not be drawn over the letterbox.
+  ///
+  /// The widget structure never changes (only the ratio does): a different
+  /// structure would rebuild the web <video> platform view, and removing a
+  /// playing <video> from the page aborts its playback (found in S2 QA).
+  Widget _fitted(Widget child) {
+    final ratio = previewAspectRatio;
+    return Center(
+      child: AspectRatio(
+        aspectRatio: ratio != null && ratio > 0 ? ratio : frameAspectRatio,
+        child: ClipRect(child: child),
       ),
     );
   }

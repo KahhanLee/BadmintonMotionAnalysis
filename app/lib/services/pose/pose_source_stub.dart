@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shuttlesense/domain/pose.dart';
 import 'package:shuttlesense/services/pose/live_pose_source.dart';
 
-/// Used on web until S2 adds the MediaPipe JS implementation.
+/// Used where no pose implementation exists (desktop, `flutter test`).
 LivePoseSource createPlatformPoseSource() => const UnsupportedPoseSource();
 
 class UnsupportedPoseSource implements LivePoseSource {
@@ -12,13 +12,24 @@ class UnsupportedPoseSource implements LivePoseSource {
   bool get isSupported => false;
 
   @override
+  bool get supportsVideoFile => false;
+
+  @override
   Stream<PoseFrame> get frames => const Stream.empty();
 
   @override
-  Future<void> start({bool useFrontCamera = false}) async =>
-      throw const PoseSourceException(
-        'Live pose on this platform arrives in phase S2.',
-      );
+  double? get previewAspectRatio => null;
+
+  @override
+  Future<void> start(PoseInput input) async => throw const PoseSourceException(
+    'Live pose is not available on this platform.',
+  );
+
+  @override
+  Future<PickedVideo?> pickVideoFile() async => null;
+
+  @override
+  void releaseVideoFile(PickedVideo video) {}
 
   @override
   Future<void> stop() async {}

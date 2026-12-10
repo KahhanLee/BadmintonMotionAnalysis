@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,25 +9,26 @@ import 'package:shuttlesense/core/router/app_tab.dart';
 import 'package:shuttlesense/core/theme/app_spacing.dart';
 import 'package:shuttlesense/core/theme/app_theme.dart';
 import 'package:shuttlesense/data/fixtures/fixture_pose.dart';
-import 'package:shuttlesense/data/providers.dart';
 import 'package:shuttlesense/domain/player_profile.dart';
 import 'package:shuttlesense/domain/pose.dart';
-import 'package:shuttlesense/features/live/live_pose_controller.dart';
 import 'package:shuttlesense/domain/upload_rules.dart';
 import 'package:shuttlesense/features/auth/auth_controller.dart';
+import 'package:shuttlesense/features/live/live_controls.dart';
+import 'package:shuttlesense/features/live/live_pose_controller.dart';
+import 'package:shuttlesense/features/live/live_source_bar.dart';
 import 'package:shuttlesense/features/live/live_viewfinder.dart';
 import 'package:shuttlesense/features/live/save_session_sheet.dart';
 import 'package:shuttlesense/services/pose/live_pose_source.dart';
-import 'package:shuttlesense/widgets/cards.dart';
 import 'package:shuttlesense/widgets/page_scaffold.dart';
 import 'package:shuttlesense/widgets/pills.dart';
 
 /// Stitch `live_camera_analysis` (plan F3–F7).
 ///
-/// Where a live pose source exists (Android/iOS via ML Kit) it shows the
-/// camera with the real skeleton, FPS and framing. Elsewhere (web until S2)
-/// it runs in demo mode with the mock-up pose and sample numbers, clearly
-/// marked DEMO. Stroke labels (S4) and swing speed (S3) aren't live yet.
+/// Where a live pose source exists it shows the real skeleton, FPS and
+/// framing: web uses the webcam or a local video file (MediaPipe JS),
+/// Android/iOS the camera (ML Kit). Elsewhere it runs in demo mode with the
+/// mock-up pose and sample numbers, clearly marked DEMO. Stroke labels (S4)
+/// and swing speed (S3) aren't live yet.
 class LiveScreen extends ConsumerStatefulWidget {
   const LiveScreen({super.key});
 
@@ -36,8 +38,11 @@ class LiveScreen extends ConsumerStatefulWidget {
 
 class _LiveScreenState extends ConsumerState<LiveScreen> {
   late final LivePoseSource _source = ref.read(livePoseSourceProvider);
-  late final LivePoseController _camera = LivePoseController(_source)
-    ..addListener(_onCameraChanged);
+  // A PC webcam faces the user, so the web preview starts mirrored.
+  late final LivePoseController _camera = LivePoseController(
+    _source,
+    initialInput: const CameraInput(front: kIsWeb),
+  )..addListener(_onCameraChanged);
   late final AppLifecycleListener _lifecycle;
   final PoseFrame _demoFrame = fixtureSmashPose();
 
@@ -121,6 +126,37 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     }
   }
 
+  Future<void> _chooseVideo() async {
+    // No await before this call: the browser only opens the file dialog
+    // during the tap.
+    await _camera.chooseVideoFile();
+  }
+
+  /// Text over the viewfinder: an error, or progress while starting.
+  String? get _viewfinderMessage {
+    if (_camera.error case final error?) return error;
+    if (_camera.isStarting) {
+      return _camera.isVideoFile
+          ? 'Opening video…'
+          : 'Starting camera and pose model…';
+    }
+    return null;
+  }
+
+  String get _bannerStatus {
+    if (_recording) return '${formatTimestamp(_elapsed)} · REC';
+    if (_demo) return 'Demo pose';
+    if (_camera.isStarting) return 'Starting…';
+    if (!_camera.isRunning) return 'Stopped';
+    return _camera.isVideoFile ? 'Video' : 'Ready';
+  }
+
+  /// Recording saves a live session, so it needs the running camera (a
+  /// video file goes through Upload instead). A recording in progress can
+  /// always be stopped.
+  bool get _canRecord =>
+      _recording || _demo || (_camera.isRunning && !_camera.isVideoFile);
+
   void _notYet(String what) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text('$what arrives in phase S3.')));
@@ -159,31 +195,47 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       ),
       children: [
         LiveViewfinder(
-          preview: _demo || !_camera.isRunning ? null : _source.buildPreview(),
+          // Always mounted (not only while running): removing the web
+          // <video> from the page aborts its playback.
+          preview: _demo ? null : _source.buildPreview(),
+          previewAspectRatio: _demo || !_camera.isRunning
+              ? null
+              : _source.previewAspectRatio,
+          isVideoFile: _camera.isVideoFile,
+          onRetry: !_demo && _camera.error != null && !_camera.isStarting
+              ? () => unawaited(_camera.retry())
+              : null,
           frame: _demo ? _demoFrame : _camera.frame,
           rightHanded: rightHanded,
           calibrated: calibrated,
-          message: _camera.error,
+          message: _demo ? null : _viewfinderMessage,
           banner: StrokeBanner(
             label: _demo ? 'SMASH' : null,
             detail: _demo ? '94% conf' : null,
-            trailing: _recording
-                ? '${formatTimestamp(_elapsed)} · REC'
-                : (_demo ? 'Demo pose' : 'Ready'),
+            trailing: _bannerStatus,
           ),
         ),
-        _SpeedCards(demo: _demo),
-        _Controls(
+        if (!_demo && _camera.supportsVideoFile)
+          LiveSourceBar(
+            isVideoFile: _camera.isVideoFile,
+            videoName: _camera.videoFile?.name,
+            onUseCamera: () => unawaited(_camera.useCamera()),
+            onChooseVideo: () => unawaited(_chooseVideo()),
+          ),
+        LiveSpeedCards(demo: _demo),
+        LiveControls(
           recording: _recording,
           elapsed: _elapsed,
-          onRecord: _toggleRecording,
-          onFlip: _demo ? null : () => unawaited(_camera.flip()),
+          onRecord: _canRecord ? _toggleRecording : null,
+          onFlip: _demo || _camera.isVideoFile
+              ? null
+              : () => unawaited(_camera.flip()),
           onCalibrate: () => _notYet('Court-corner calibration'),
         ),
         if (_demo)
           Text(
-            'Demo mode: live pose in the browser arrives in phase S2. On '
-            'Android the camera and ML Kit skeleton run on-device.',
+            "Demo mode: live pose isn't available on this platform. It "
+            'runs in Chrome (webcam or video file) and on Android.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -257,94 +309,6 @@ class _LiveHeader extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _SpeedCards extends ConsumerWidget {
-  const _SpeedCards({required this.demo});
-
-  final bool demo;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final unit = ref.watch(speedUnitProvider);
-    final scheme = Theme.of(context).colorScheme;
-    return EqualHeightRow(
-      children: [
-        MetricTile(
-          label: 'Swing speed',
-          value: demo ? unit.format(142) : '—',
-          unit: unit.label,
-          caption: demo ? 'Wrist peak · demo value' : 'Arrives in phase S3',
-          valueColor: scheme.primary,
-          trailing: Icon(Symbols.speed, size: 18, color: scheme.primary),
-        ),
-        MetricTile(
-          label: 'Shuttle speed',
-          value: '—',
-          unit: unit.label,
-          caption: 'Upload 120+ FPS for shuttle speed',
-          valueColor: scheme.secondary,
-        ),
-      ],
-    );
-  }
-}
-
-class _Controls extends StatelessWidget {
-  const _Controls({
-    required this.recording,
-    required this.elapsed,
-    required this.onRecord,
-    required this.onFlip,
-    required this.onCalibrate,
-  });
-
-  final bool recording;
-  final Duration elapsed;
-  final VoidCallback onRecord;
-  final VoidCallback? onFlip;
-  final VoidCallback onCalibrate;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        RoundIconButton(
-          tooltip: 'Flip camera',
-          onPressed: onFlip,
-          icon: Symbols.flip_camera_ios,
-        ),
-        const SizedBox(width: AppSpacing.gutterSm),
-        Expanded(
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: recording ? scheme.secondary : scheme.primary,
-              foregroundColor: recording
-                  ? scheme.onSecondary
-                  : scheme.onPrimary,
-            ),
-            onPressed: onRecord,
-            icon: Icon(
-              recording ? Symbols.stop_circle : Symbols.radio_button_checked,
-              fill: 1,
-            ),
-            label: Text(
-              recording
-                  ? 'Stop & Save (${formatTimestamp(elapsed)})'
-                  : 'Start Recording',
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.gutterSm),
-        RoundIconButton(
-          tooltip: 'Calibrate 4 court corners',
-          onPressed: onCalibrate,
-          icon: Symbols.crop_free,
-        ),
-      ],
     );
   }
 }
