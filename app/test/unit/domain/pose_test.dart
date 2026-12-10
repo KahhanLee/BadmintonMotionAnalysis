@@ -62,14 +62,45 @@ void main() {
     });
 
     test('a tiny body is too far away', () {
-      final frame = _with({
-        PoseIndex.leftAnkle: const PoseLandmark(0.4, 0.5),
-        PoseIndex.rightAnkle: const PoseLandmark(0.6, 0.5),
-      });
+      // Shrink the whole pose to a fifth around the centre.
+      final full = fixtureSmashPose();
+      final frame = PoseFrame(
+        timestamp: Duration.zero,
+        landmarks: [
+          for (final l in full.landmarks)
+            PoseLandmark(
+              0.5 + (l.x - 0.5) * 0.2,
+              0.5 + (l.y - 0.5) * 0.2,
+              visibility: l.visibility,
+            ),
+        ],
+      );
       expect(FramingCheck.evaluate(frame), FramingStatus.tooFar);
     });
 
-    test('a body filling over 80% of the height is too close', () {
+    test('from behind, ears count as the head when the nose is hidden', () {
+      final full = fixtureSmashPose();
+      final frame = _with({
+        PoseIndex.nose: PoseLandmark.missing,
+        PoseIndex.leftEar: PoseLandmark(
+          full[PoseIndex.nose].x - 0.02,
+          full[PoseIndex.nose].y,
+        ),
+      });
+      expect(FramingCheck.evaluate(frame), FramingStatus.optimal);
+    });
+
+    test('joints outside the picture mean the body is cut off', () {
+      final frame = _with({PoseIndex.leftAnkle: const PoseLandmark(0.4, 1.15)});
+      expect(FramingCheck.evaluate(frame), FramingStatus.partial);
+    });
+
+    test('recorded videos get neutral wording', () {
+      expect(FramingStatus.tooFar.videoLabel, 'Player small in frame');
+      expect(FramingStatus.partial.videoLabel, 'Player cut off');
+    });
+
+    test('a body filling over 90% of the height is too close', () {
       final frame = _with({
         PoseIndex.nose: const PoseLandmark(0.5, 0.02),
         PoseIndex.leftAnkle: const PoseLandmark(0.4, 0.98),

@@ -39,10 +39,33 @@ class MlKitPoseSource implements LivePoseSource {
   bool get isSupported => true;
 
   @override
-  Stream<PoseFrame> get frames => _frames.stream;
+  bool get supportsVideoFile => false;
 
   @override
-  Future<void> start({bool useFrontCamera = false}) async {
+  Stream<PoseFrame> get frames => _frames.stream;
+
+  /// The preview is upright (portrait), so it's the sensor ratio flipped.
+  @override
+  double? get previewAspectRatio {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return null;
+    return 1 / controller.value.aspectRatio;
+  }
+
+  @override
+  Future<PickedVideo?> pickVideoFile() async => null;
+
+  @override
+  void releaseVideoFile(PickedVideo video) {}
+
+  @override
+  Future<void> start(PoseInput input) async {
+    final useFrontCamera = switch (input) {
+      CameraInput(:final front) => front,
+      VideoFileInput() => throw const PoseSourceException(
+        'Video files are analysed through Upload on this device.',
+      ),
+    };
     await stop();
     try {
       final cameras = await availableCameras();
@@ -102,10 +125,7 @@ class MlKitPoseSource implements LivePoseSource {
       // the framing badge instead of freezing the last pose (review M3).
       _frames.add(
         poses.isEmpty
-            ? PoseFrame(
-                timestamp: _clock.elapsed,
-                landmarks: List.filled(PoseIndex.count, PoseLandmark.missing),
-              )
+            ? PoseFrame.empty(_clock.elapsed)
             : _toPoseFrame(
                 poses.first,
                 image,

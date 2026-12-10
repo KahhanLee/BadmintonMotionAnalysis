@@ -4,11 +4,12 @@
 > **Working name:** ShuttleSense AI (codename: `BadmintonMotionAnalysis`)
 > **Tagline:** *See every swing. Measure every smash.*
 > **Document owner:** Solo developer (mobile + ML + backend), building with AI-assisted "vibe coding"
-> **Status:** Planning, v1.3. **The current plan is the Solo Resume MVP in [§0](#0-current-plan-solo-resume-mvp).** Sections 1–18 describe the full product vision and stay as the long-term reference.
+> **Status:** Planning, v1.4. **The current plan is the Solo Resume MVP in [§0](#0-current-plan-solo-resume-mvp).** Sections 1–18 describe the full product vision and stay as the long-term reference.
 
 ### Changelog
 | Version | Change |
 |---|---|
+| v1.4 | **No self-recorded data.** The stroke model trains on public broadcast-angle datasets (§0.4). Users film from a **tripod behind the baseline**. Swing speed is an estimate from 3D landmarks (§0.5). **Shuttle speed moves to a stretch goal** for ≥ 120 FPS uploads, measured from flight time (§0.5a). `drive` added back. Where §1–18 assume a side view or shuttle speed, §0 wins for the MVP |
 | v1.3 | Added **§0 Solo Resume MVP** (solo developer, Android-first, ~10 weeks, reduced scope). Role-aware navigation decided (§2.1). Score entry location defined (§3.7). Mock-up fixes listed (§2.3). Fixed stale notes: §11.4 mock-up note, ETA wording in §15, changelog order |
 | v1.2 | Full match redefined as **one game to 21 points** (no best-of-3); full-match upload limit lowered from 60 min to **30 min**; scoring & rally tracking added |
 | v1.1 | Aligned with the UI designs: 5-tab navigation, design system, 3 user roles (Beginner / Club / Coach), doubles tracking, coach review & annotation, club leaderboard, AI Improve plan, share/export, processing progress screen, full-match uploads alongside short clips (≤ 3 min), expanded database schema |
@@ -45,7 +46,7 @@
 
 ### 0.1 What a recruiter needs to see
 1. A **demo video** (60–90 s): live skeleton overlay → stroke label → swing speed → session report.
-2. A **GitHub README** with GIFs, an architecture diagram, and **real numbers**: live FPS on your phone, stroke classifier macro-F1 on unseen players, swing-speed error vs a reference.
+2. A **GitHub README** with GIFs, an architecture diagram, and **real numbers**: live FPS on your phone, stroke classifier macro-F1 on players the model never saw, and an honest note on how swing speed is estimated and where it falls short.
 3. An **installable APK** (GitHub Release).
 4. Clean repo: monorepo layout (§10), CI that runs tests, a few well-tested core modules.
 
@@ -58,8 +59,9 @@ Everything below is chosen to get those four things.
 | Platform | **Android** is the target, **Chrome (web)** is the dev/test platform and a hostable demo (Windows can't build iOS) | iOS via a Mac or Codemagic cloud build |
 | Accounts | Email/password + Google, reset password (F1) | Facebook, Sign in with Apple (needed once iOS ships) |
 | Roles | Beginner + Club (F2). Coach can be selected but shows a "coming soon" screen | Coach tools (F16, F17) |
-| Live mode | Skeleton, FPS badge, Framing Optimal, stroke label + confidence, **swing speed**, Save sheet (F3–F5, F7) | Audio impact assist |
-| Shuttle speed | **Uploads at 120/240 FPS only, as a stretch goal** (pretrained TrackNet). Live shows "Upload 120+ FPS for shuttle speed" instead of a number | Live shuttle estimate (F6). Don't show a made-up number |
+| Camera position | Phone on a **tripod behind the baseline**, centred, as high as it goes, whole body in frame. Track only the **largest (nearest) person** in frame | Side view, multi-angle |
+| Live mode | Skeleton, FPS badge, Framing Optimal, stroke label + confidence, **estimated swing speed**, Save sheet (F3–F5, F7) | Audio impact assist |
+| Shuttle speed | **Stretch goal after S8, uploads ≥ 120 FPS only** (§0.5a). Pixel speed from behind is useless because the shuttle flies away from the camera, so use hit point + landing point + flight time + a drag model. Live mode never shows it. Until it works, show nothing rather than a made-up number | Live shuttle estimate (F6) |
 | Upload | **Clip ≤ 3 min** only, singles/drill, processed by a Python worker (F8, F9 simplified) | Full match ≤ 30 min, resumable upload, rally auto-skip, push notifications |
 | Calibration | **Player-height scale** first, 4-corner court homography second | — |
 | Report & history | Summary cards, timeline, filter chips, speed chart, stroke distribution, 6-week trend (F10, F11) | Highlight reel, share link (F15) |
@@ -75,6 +77,7 @@ Everything below is chosen to get those four things.
 |---|---|---|
 | Pose | Behind one `PoseDetector` interface: **web** = MediaPipe Tasks Vision JS Pose Landmarker (via `dart:js_interop`, runs on the webcam in Chrome). **Android** = **`google_mlkit_pose_detection`** (ML Kit, same 33 BlazePose landmarks) | ML Kit has no web support. Both give the same 33 landmarks, so speed, stroke and report code is shared |
 | Camera | `camera` package (image stream) | Works with ML Kit's `InputImage` |
+| Stroke training data | **Public datasets only** (ShuttleSet, TemPose, VideoBadminton; §0.4). Nothing is recorded by the developer | No filming needed; broadcast angle is close to the behind-baseline view |
 | Stroke model | Keras → small GRU/1D-CNN. Decide in S4: run it in pure Dart (tiny model, works on web + Android), or TF.js on web + `tflite_flutter` on Android | `tflite_flutter` has no web support |
 | Backend | **Supabase**: Auth + Postgres + Storage | One service instead of FastAPI + Celery + Redis + R2 |
 | Upload processing | **Python worker** (MediaPipe + OpenCV) that polls the `jobs` table. Runs on your PC during development, deploy to Modal/Railway later | No queue infrastructure. Still shows a Python/ML backend on the resume |
@@ -83,22 +86,52 @@ Everything below is chosen to get those four things.
 
 > **Worker speed note:** a 3-min 120 FPS clip has 21,600 frames. Run pose at 30–60 FPS on CPU and go back to full FPS only within ±0.25 s of each detected impact.
 
-> **Test target: Chrome (Flutter web).** No Android phone, and the Android emulator is too heavy for the dev PC. Develop and test with `flutter run -d chrome`, using a phone-sized window (DevTools device mode, 390 × 844). The live mode uses the PC webcam through MediaPipe JS. Make the pose pipeline **source-agnostic**: it takes frames from the webcam *or* from a video file, so pose, speed and stroke code can be tested on recorded videos (any phone, including an iPhone at 120/240 FPS). Keep the Android build compiling (CI), and **borrow or buy a used Android phone before S8** to measure live FPS on a phone and record the demo.
+> **Test target: Chrome (Flutter web).** No Android phone, and the Android emulator is too heavy for the dev PC. Develop and test with `flutter run -d chrome`, using a phone-sized window (DevTools device mode, 390 × 844). The live mode uses the PC webcam through MediaPipe JS. Make the pose pipeline **source-agnostic**: it takes frames from the webcam *or* from a video file, so pose, speed and stroke code can be tested on video files: public dataset clips and amateur matches on YouTube filmed from behind the court. The webcam faces you from the front, so it tests the skeleton only, not stroke recognition. Keep the Android build compiling (CI), and **borrow or buy a used Android phone before S8** to measure live FPS on a phone and record the demo.
 >
 > **Bonus for the resume:** a web build can be hosted (GitHub Pages / Firebase Hosting), so a recruiter can try ShuttleSense with their own webcam from a link in your CV.
 
-### 0.4 Stroke data without months of labelling
-- **Record by stroke type:** film drill sets where every swing is the same stroke (e.g. 30 smashes in a row), so the label is the file name.
-- **Auto-segment:** impacts = wrist-speed peaks (§3.4); cut a ±0.5 s window around each one.
-- **Quick review:** a small OpenCV script shows each window and you press a key to keep or reject it.
-- **Target:** 6 classes + idle (`smash, clear, drop, net_shot, lift, serve, idle`), **~100 windows per class from 3–5 players** (you + friends), side view. Mirror left-handers (§11.7).
-- **Split by player** and report macro-F1 on a player the model never saw. A baseline (Random Forest on hand-made features) first, then 1D-CNN + GRU (§11.8). An honest 75% on unseen players is better for interviews than a 98% that leaks data.
-- `drive` is left out of the MVP (hard to tell apart from side view with little data). ShuttleSet can be used for pre-training only if its licence allows it.
+### 0.4 Stroke data from public datasets (no recording)
+The developer records no video. Broadcast cameras sit behind and above the court, so the **near-court player** is seen from behind, close to what a tripod behind the baseline sees (lower and nearer).
+
+**Sources** (check each licence before downloading; most are non-commercial, which is fine for a portfolio):
+
+| Dataset | What it gives | Use |
+|---|---|---|
+| **ShuttleSet** (KDD 2023) | 44 pro singles matches, ~36k strokes, hit frame + stroke type + hitter per stroke. Labels only, no skeletons | Main training set: extract skeletons from the match videos |
+| **TemPose** | Ready-made 2D skeletons (17 COCO joints) per stroke, Olympic matches | Extra training data with no extraction step |
+| **VideoBadminton** | Stroke clips, 12 classes, CC BY-NC-SA | Extra data or a second test set |
+| **BST** (CVPRW 2026, MIT code) | Skeleton-based stroke model trained on ShuttleSet | Reference for the pipeline and a baseline to compare against |
+
+**Pipeline (`ml/`):**
+1. For each ShuttleSet stroke **hit by the near-court player**, crop around that player and run MediaPipe Pose on a ±0.5 s window around the hit frame. Far-court strokes are left out for now.
+2. **Keep landmarks only.** Delete the video after extraction, never commit or share it, and cite every source in the README.
+3. Features use the **17 joints shared by MediaPipe and COCO**, so TemPose data and app data go through one format. Normalise by hip centre and torso length.
+4. **Idle** windows come free: sample windows far from any hit frame.
+5. **Augment for the camera gap:** lower the virtual camera (pitch), small yaw, scale and position jitter, time-stretch, and mirror for left-handers (§11.7).
+
+**Classes:** 7 strokes + idle: `smash, clear, drop, net_shot, lift, drive, serve, idle`. Map ShuttleSet's 18 types onto them in S4, for example smash + wrist smash → `smash`, lob + defensive lob → `lift`, short + long service → `serve`. Check the mapping against the dataset's own label list.
+
+**Evaluation:**
+- **Split by match and player.** No test player appears in training. Report macro-F1 and a confusion matrix. A baseline (Random Forest on hand-made features) first, then 1D-CNN + GRU (§11.8). An honest 75% on unseen players is better for interviews than a 98% that leaks data.
+- **Optional real-angle test set:** hand-label 100–200 strokes from amateur matches on YouTube filmed by a phone behind the court (a key-press tool, no filming). Report this number next to the dataset number. The gap between them is a useful README result.
 
 ### 0.5 Swing speed, done honestly
-- Scale = player height (m) ÷ pixel distance from head to heel while standing (calibrate at the start of a session).
-- Speed = wrist displacement per frame × scale (§11.5), smoothed (e.g. One-Euro filter), peak taken at impact.
-- Label it **"2D wrist speed"**: motion towards or away from the camera isn't measured, so it underestimates. Validate against a 240 FPS video measured by hand and report the error in the README.
+From behind, most of a smash moves towards the camera, so a 2D speed would badly underestimate it.
+- **Web:** use MediaPipe Pose Landmarker **world landmarks** (3D, metres, hip-centred). **Android:** ML Kit gives a relative `z` per landmark; use (x, y, z) scaled by player height.
+- Rescale with the player height from Settings: measured body height in landmark units vs the real height.
+- Speed = 3D wrist displacement per frame × scale, smoothed (e.g. One-Euro filter), peak taken at impact. Impact = wrist-speed peak (§3.4).
+- Show it as **"Est. swing speed"** (wrist, not racket head). There is no ground-truth video, so the README explains the method and its limits, and gives sanity checks: values within published amateur ranges, and spread across repeated swings of the same stroke.
+
+### 0.5a Shuttle speed (stretch, after S8)
+A camera diagonally behind the court would show a little more sideways movement, but the shuttle is still tiny, blurred and partly moving towards or away from the camera. The camera also moves further from the broadcast angle the stroke model learned from. So **keep the camera straight behind the baseline** and measure flight instead of pixel speed:
+1. **Court homography** from the 4 court corners: any point on the floor maps to real court metres.
+2. **Hit point:** the hitter's feet give the court position (homography); assume a hit height from the wrist landmark and player height.
+3. **End point:** where the shuttle lands (floor → homography) or the opponent's hit (their pose).
+4. **Flight time** = frames between the two ÷ FPS. This needs **≥ 120 FPS** uploads.
+5. Average speed = distance ÷ time. A shuttle slows down hard, so fit a **drag model** (known terminal velocity, about 6.8 m/s) to turn it into an **estimated initial speed**.
+6. Shuttle detection for the landing frame: a pretrained TrackNet (V3). Check its licence. Broadcast-trained models fit the straight-behind view best.
+
+Label the result "Est. shuttle speed" and state the assumptions in the README.
 
 ### 0.6 Phases
 
@@ -106,13 +139,13 @@ Everything below is chosen to get those four things.
 |---|---|---|---|
 | **S0 Setup** | 1 | Monorepo (`app/`, `worker/`, `ml/`, `design/`, `docs/`), `flutter create`, theme from §2.2, go_router shell (§2.1), `CLAUDE.md`, GitHub Actions running `flutter analyze` + `flutter test` | App runs in Chrome with the role-aware tabs in the ShuttleSense theme |
 | **S1 Static UI** | 1–2 | MVP screens with fixture data (§2.3): sign-in, reset, beginner home, live, upload, processing, report, history, improve, settings | Clicking through all screens matches the Stitch mock-ups |
-| **S2 Live pose** | 2–3 | `PoseDetector` interface + web implementation (MediaPipe JS on the webcam), skeleton painter, FPS badge, Framing Optimal, **video-file input mode**. Android ML Kit implementation written but tested only once a phone is available | Skeleton follows you via the webcam in Chrome, and follows the player in a recorded video |
-| **S3 Swing speed** | 3–4 | Height calibration, wrist speed, impact detection, km/h ↔ mph | Speed number appears per swing; checked against a 240 FPS video |
-| **S4 Strokes** | 4–6 | Record + auto-segment data, train baseline + GRU in Colab, export TFLite, live label with smoothing | Live stroke label works; macro-F1 on an unseen player recorded |
+| **S2 Live pose** | 2–3 | `PoseDetector` interface + web implementation (MediaPipe JS on the webcam), skeleton painter, FPS badge, Framing Optimal, **video-file input mode**, track the largest person only. Android ML Kit implementation written but tested only once a phone is available | Skeleton follows you via the webcam in Chrome, and follows the near player in a behind-the-court video |
+| **S3 Swing speed** | 3–4 | Height calibration, 3D wrist speed (§0.5), impact detection, km/h ↔ mph. UI clean-up for v1.4 (§0.7) | Est. swing speed appears per swing on public clips and stays in a plausible range |
+| **S4 Strokes** | 4–6 | Extract skeletons from public datasets (§0.4), map labels, augment, train baseline + GRU in Colab, export the model, live label with smoothing | Live stroke label works; macro-F1 on held-out players recorded |
 | **S5 Auth + data** | 6–7 | Create the Supabase project, Supabase auth (email, Google), tables `users, sessions, strokes, session_summaries, jobs` (subset of §8), save live sessions | A live session saves and shows up after restarting the app |
 | **S6 Upload** | 7–8 | Pick clip ≤ 3 min → Storage → Python worker → strokes saved → processing screen polls `jobs` | A recorded clip turns into a report |
 | **S7 Report & history** | 8–9 | Real data in report, timeline (tap → seek), charts, 6-week trend, beginner form score | Report and History show real sessions |
-| **S8 Ship** | 9–10 | Get a real Android phone, measure live FPS (target ≥ 20), bug fixes, demo video, README with numbers, APK release. Stretch: shuttle speed on 240 FPS uploads, rule-based Improve tips | The four items in §0.1 exist |
+| **S8 Ship** | 9–10 | Get a real Android phone, measure live FPS (target ≥ 20), bug fixes, demo video, README with numbers, APK release. Stretch: shuttle speed on ≥ 120 FPS uploads (§0.5a), real-angle test set (§0.4), rule-based Improve tips | The four items in §0.1 exist |
 
 ### 0.7 Vibe-coding guardrails
 - **One phase at a time**, one feature per AI session. Commit as soon as something works in Chrome (or on a phone).
@@ -127,22 +160,39 @@ Everything below is chosen to get those four things.
 - The S1 fake sign-in accepts any password and is compiled into release builds. Don't distribute a build before S5 replaces it with Supabase.
 - S5: profiles have no INSERT grant (rows come from the sign-up trigger), so the app must use `update(...).select()`, never `upsert`. Make sign-up errors non-enumerating, like Reset Password.
 
+**Data rules (v1.4):**
+- Check each dataset's licence before downloading, and record it in `ml/README.md`.
+- Never commit or redistribute videos. Only extracted landmarks are kept, in `ml/data/` (gitignored).
+- Cite every dataset in the README.
+
+**UI changes from v1.4 (do in S3):** the S1 screens still assume shuttle speed and a side view.
+- Camera Guide card: behind-the-baseline tripod only; drop the Side View tile and the "120/240 FPS for shuttle speed" tip.
+- Live: remove the "Shuttle speed" tile; label the swing speed "Est.".
+- Upload: change the FPS note to "Shuttle speed needs 120+ FPS" (shown only once §0.5a ships).
+- Report, timeline, history: hide shuttle-speed values until §0.5a ships. Keep the nullable shuttle-speed fields in `Session` / `StrokeEvent`. The session headline uses the top swing speed when there's no shuttle speed (`session_format.dart` already falls back).
+
 **Open items from the S0 code review (handle in the named phase):**
 - **S5:** the router is rebuilt when the role changes. Once the role comes from auth, watch only the role (`select`), never the whole user object, or token refreshes will reset the tabs.
 - **S8:** bundle the fonts as assets (`assets/google_fonts/`) and turn off runtime fetching, so the app works offline and doesn't contact Google on first launch.
 - **S8:** before publishing a release build, remove the debug role switcher's dependence on `kDebugMode` only if a demo needs all three roles.
 
+**Open items from the S2 review (handle in the named phase):**
+- **S8 gate:** no CDN imports in a release build. Self-host `@mediapipe/tasks-vision` (bundle + wasm) and `pose_landmarker_lite.task` under `web/`, then add a Content-Security-Policy. Today `web/pose_bridge.js` loads both from jsDelivr / Google Storage at runtime.
+- **S3:** web pose FPS is low on an integrated GPU (Intel UHD, release build: about 11–12 FPS on video files; debug build 5–9). Detection takes about 65 ms per frame with `numPoses: 3`, and about 35 ms with 1, because MediaPipe re-runs the person detector every frame while fewer people than `numPoses` are found. Before S3 swing speed relies on it: try `numPoses: 1` once a person is locked (re-detect with 3 on loss), or move detection to a Web Worker. Android FPS is measured separately in S8.
+- **S6:** check the size and type of the picked video file before processing (the live video-file mode plays any browser-supported file and never uploads it).
+
 ### 0.8 Progress tracker (solo)
 - [x] S0 Setup (2026-12-08)
 - [x] S1 Static UI (2026-12-08): 10 MVP screens + coach placeholder on fixtures, fake auth with the 5 Supabase test accounts, 109 tests
-- [~] S2 Live pose: `LivePoseSource` interface, ML Kit Android source, skeleton painter, FPS meter, framing check done; web MediaPipe JS source and video-file input still to do; ML Kit untested on a device
+- [x] S2 Live pose (2026-12-10): web MediaPipe Tasks Vision 1.3.0 source (webcam + video file, largest-person tracker, media-time clock), back-view framing check, retry and error messages, ML Kit source on the new `PoseInput` interface, 165 tests. Open: ML Kit untested on a device, web FPS (see S2 review items), CDN self-hosting in S8
 - [ ] S3 Swing speed
-- [ ] S4 Strokes (data recorded / baseline / GRU / TFLite on device)
+- [ ] S4 Strokes (public skeletons extracted / baseline / GRU / model in app)
 - [ ] S5 Auth + data
 - [ ] S6 Upload
 - [ ] S7 Report & history
 - [ ] S8 Ship (demo video / README numbers / APK)
-- [ ] Stretch: shuttle speed (240 FPS uploads)
+- [ ] Stretch: shuttle speed on ≥ 120 FPS uploads (homography + flight time + drag model, §0.5a)
+- [ ] Stretch: real-angle test set (hand-labelled YouTube behind-court strokes)
 - [ ] Stretch: rule-based Improve tips
 
 ---
