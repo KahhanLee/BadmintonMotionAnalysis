@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shuttlesense/core/feature_flags.dart';
 import 'package:shuttlesense/core/router/app_tab.dart';
 import 'package:shuttlesense/core/theme/app_spacing.dart';
 import 'package:shuttlesense/core/theme/app_theme.dart';
@@ -42,7 +43,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       children: [
         const _TrendCard(),
         PillChoice<HistoryFilter>(
-          options: HistoryFilter.values,
+          options: HistoryFilter.visible(),
           selected: _filter,
           labelOf: (f) => f.label,
           onChanged: (f) => setState(() => _filter = f),
@@ -64,7 +65,9 @@ class _TrendCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final unit = ref.watch(speedUnitProvider);
     final theme = Theme.of(context);
-    const weeks = FixtureSessions.weeklyPeakSmash;
+    final (weeks, title) = FeatureFlags.showShuttleSpeed
+        ? (FixtureSessions.weeklyPeakSmash, 'Peak smash trend · 6 weeks')
+        : (FixtureSessions.weeklyPeakSwing, 'Est. peak swing · 6 weeks');
     final gain = weeks.last - weeks.first;
     return SectionCard(
       child: Column(
@@ -78,7 +81,7 @@ class _TrendCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Peak smash trend · 6 weeks',
+                      title,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

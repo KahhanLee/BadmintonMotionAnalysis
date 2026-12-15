@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shuttlesense/features/live/live_pose_controller.dart';
 import 'package:shuttlesense/services/pose/live_pose_source.dart';
 
 import '../../helpers/fake_pose_source.dart';
+import '../../helpers/synthetic_body.dart';
 
 /// Lets queued start/stop steps run.
 Future<void> _settle() =>
@@ -277,4 +280,82 @@ void main() {
     // tearDown disposes again; make that a no-op target.
     controller = LivePoseController(FakePoseSource());
   });
+
+  group('swing speed', () {
+    /// A wrist path whose speed peaks at 12 m/s around [peakFrame].
+    void emitSwing(int from, int to, {int peakFrame = 20}) {
+      for (var i = from; i < to; i++) {
+        final t = (i - peakFrame) / 30;
+        // Integral of a 12 m/s Gaussian speed bump (sigma 50 ms), so the
+        // position ramps from 0 to about 1.5 m.
+        final x = 0.75 * (1 + _tanhApprox(t / 0.05));
+        source.emitFrame(
+          syntheticBody(at: frameTime(i), rightWrist: (x: x, y: 0, z: 0)),
+        );
+      }
+    }
+
+    test('needs the player height before measuring', () async {
+      controller.setActive(true);
+      await _settle();
+      emitSwing(0, 40);
+      await _settle();
+      expect(controller.swing.needsHeight, isTrue);
+      expect(controller.swing.swingCount, 0);
+    });
+
+    test('measures a swing once the height is known', () async {
+      controller
+        ..configureSwing(rightHanded: true, heightCm: 170)
+        ..setActive(true);
+      await _settle();
+      emitSwing(0, 40);
+      await _settle();
+      expect(controller.swing.swingCount, 1);
+      expect(controller.swing.maxKmh, inInclusiveRange(15, 90));
+    });
+
+    test('a new input starts the swing stats over', () async {
+      controller
+        ..configureSwing(rightHanded: true, heightCm: 170)
+        ..setActive(true);
+      await _settle();
+      emitSwing(0, 40);
+      await _settle();
+      await controller.flip();
+      await _settle();
+      expect(controller.swing.swingCount, 0);
+      expect(controller.swing.maxKmh, isNull);
+    });
+
+    test('changing the racket hand starts the stats over', () async {
+      controller
+        ..configureSwing(rightHanded: true, heightCm: 170)
+        ..setActive(true);
+      await _settle();
+      emitSwing(0, 40);
+      await _settle();
+      controller.configureSwing(rightHanded: false, heightCm: 170);
+      expect(controller.swing.swingCount, 0);
+    });
+
+    test('stale frames clear the current speed', () async {
+      controller
+        ..configureSwing(rightHanded: true, heightCm: 170)
+        ..setActive(true);
+      await _settle();
+      // Stop mid-swing, just after the speed peak.
+      emitSwing(0, 22);
+      await _settle();
+      expect(controller.swing.currentKmh, isNotNull);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(controller.swing.currentKmh, isNull);
+    });
+  });
+}
+
+/// A smooth 0 → 1 → 2 step shape (tanh) for wrist paths.
+double _tanhApprox(double x) {
+  final e = math.exp(2 * x.clamp(-20, 20));
+  return (e - 1) / (e + 1);
 }

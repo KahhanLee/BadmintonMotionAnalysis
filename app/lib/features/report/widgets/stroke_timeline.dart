@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shuttlesense/core/feature_flags.dart';
 import 'package:shuttlesense/core/theme/app_spacing.dart';
 import 'package:shuttlesense/core/theme/app_theme.dart';
 import 'package:shuttlesense/data/providers.dart';
@@ -76,7 +77,11 @@ class _StrokeRow extends ConsumerWidget {
     final unit = ref.watch(speedUnitProvider);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final shuttle = stroke.shuttleKmh;
+    // While shuttle speed is hidden (plan v1.4) the right column shows the
+    // estimated swing speed instead.
+    final shuttle = FeatureFlags.showShuttleSpeed ? stroke.shuttleKmh : null;
+    final showSwing = !FeatureFlags.showShuttleSpeed;
+    final conf = '${(stroke.confidence * 100).round()}% conf';
     return SectionCard(
       padding: const EdgeInsets.all(12),
       color: selected ? scheme.surfaceContainerLow : null,
@@ -101,8 +106,9 @@ class _StrokeRow extends ConsumerWidget {
               children: [
                 Text(stroke.variant, style: theme.textTheme.titleMedium),
                 Text(
-                  'Swing ${unit.formatWithUnit(stroke.swingKmh)} · '
-                  '${(stroke.confidence * 100).round()}% conf',
+                  showSwing
+                      ? conf
+                      : 'Swing ${unit.formatWithUnit(stroke.swingKmh)} · $conf',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -114,7 +120,9 @@ class _StrokeRow extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                shuttle == null ? '—' : unit.formatWithUnit(shuttle),
+                showSwing
+                    ? unit.formatWithUnit(stroke.swingKmh)
+                    : (shuttle == null ? '—' : unit.formatWithUnit(shuttle)),
                 style: context.monoStyles.medium.copyWith(
                   color: stroke.type == StrokeType.smash
                       ? scheme.secondary
@@ -124,12 +132,15 @@ class _StrokeRow extends ConsumerWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (shuttle != null && stroke.shuttleIsEstimate) ...[
+                  if (showSwing ||
+                      (shuttle != null && stroke.shuttleIsEstimate)) ...[
                     const EstBadge(),
                     const SizedBox(width: 4),
                   ],
                   Text(
-                    shuttle == null ? 'No shuttle' : 'Shuttle',
+                    showSwing
+                        ? 'Swing'
+                        : (shuttle == null ? 'No shuttle' : 'Shuttle'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),

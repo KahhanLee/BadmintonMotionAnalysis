@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shuttlesense/data/fixtures/fixture_sessions.dart';
+import 'package:shuttlesense/domain/speed_unit.dart';
 import 'package:shuttlesense/domain/user_role.dart';
 import 'package:shuttlesense/widgets/pills.dart';
 import 'package:shuttlesense/widgets/score_input.dart';
@@ -14,7 +16,9 @@ void main() {
 
     expect(find.textContaining('Evening Club Sparring'), findsWidgets);
     expect(find.text('48'), findsOneWidget);
-    expect(find.text('268'), findsOneWidget);
+    // Shuttle speed is hidden (plan v1.4), so the tile shows the max swing.
+    expect(find.text(_maxSwing(SpeedUnit.kmh)), findsOneWidget);
+    expect(find.text('268'), findsNothing);
 
     await tester.tap(find.text('Smash (14)'));
     await tester.pumpAndSettle();
@@ -77,8 +81,8 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
-    // 268 km/h = 167 mph.
-    expect(find.text('167'), findsOneWidget);
+    expect(find.text(_maxSwing(SpeedUnit.mph)), findsOneWidget);
+    expect(find.text(_maxSwing(SpeedUnit.kmh)), findsNothing);
   });
 
   testWidgets('Upload blocks long videos and analyzes a clip', (tester) async {
@@ -160,3 +164,7 @@ void main() {
     expect(find.text('Shadow Overhead Pronation'), findsNothing);
   });
 }
+
+/// The report's "Max swing" tile text for the latest fixture session.
+String _maxSwing(SpeedUnit unit) =>
+    unit.format(FixtureSessions.eveningClubSparring.maxSwingKmh ?? 0);

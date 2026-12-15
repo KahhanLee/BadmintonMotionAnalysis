@@ -3,37 +3,96 @@ import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shuttlesense/core/theme/app_spacing.dart';
 import 'package:shuttlesense/data/providers.dart';
+import 'package:shuttlesense/domain/swing_tracker.dart';
 import 'package:shuttlesense/domain/upload_rules.dart';
 import 'package:shuttlesense/widgets/cards.dart';
+import 'package:shuttlesense/widgets/pills.dart';
 
-/// Swing and shuttle speed tiles under the Live viewfinder.
+/// Estimated swing speed tiles under the Live viewfinder (plan §0.5, v1.4:
+/// wrist speed labelled "Est.", no shuttle tile).
 class LiveSpeedCards extends ConsumerWidget {
-  const LiveSpeedCards({required this.demo, super.key});
+  const LiveSpeedCards({
+    required this.demo,
+    required this.swing,
+    required this.active,
+    required this.onSetHeight,
+    super.key,
+  });
 
   final bool demo;
+  final SwingState swing;
+
+  /// True while the camera or video is running.
+  final bool active;
+
+  /// Opens the height dialog; speed can't be scaled without it.
+  final VoidCallback onSetHeight;
+
+  static const _demoLastKmh = 41.0;
+  static const _demoBestKmh = 44.0;
+  static const _demoSwings = 3;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!demo && swing.needsHeight) {
+      return _SetHeightCard(onSetHeight: onSetHeight);
+    }
     final unit = ref.watch(speedUnitProvider);
     final scheme = Theme.of(context).colorScheme;
+    final last = demo ? _demoLastKmh : swing.lastSwing?.peakKmh;
+    final best = demo ? _demoBestKmh : swing.maxKmh;
+    final count = demo ? _demoSwings : swing.swingCount;
+    final caption = switch (last) {
+      _ when demo => 'Wrist peak · demo value',
+      _ when swing.calibrating && active => 'Measuring your body…',
+      null => 'Swing to measure',
+      _ => 'Wrist peak at impact',
+    };
     return EqualHeightRow(
       children: [
         MetricTile(
           label: 'Swing speed',
-          value: demo ? unit.format(142) : '—',
+          value: last == null ? '—' : unit.format(last),
           unit: unit.label,
-          caption: demo ? 'Wrist peak · demo value' : 'Arrives in phase S3',
+          caption: caption,
           valueColor: scheme.primary,
-          trailing: Icon(Symbols.speed, size: 18, color: scheme.primary),
+          trailing: const EstBadge(),
         ),
         MetricTile(
-          label: 'Shuttle speed',
-          value: '—',
+          label: 'Best swing',
+          value: best == null ? '—' : unit.format(best),
           unit: unit.label,
-          caption: 'Upload 120+ FPS for shuttle speed',
+          caption: count == 1 ? '1 swing' : '$count swings',
           valueColor: scheme.secondary,
+          trailing: Icon(Symbols.speed, size: 18, color: scheme.secondary),
         ),
       ],
+    );
+  }
+}
+
+class _SetHeightCard extends StatelessWidget {
+  const _SetHeightCard({required this.onSetHeight});
+
+  final VoidCallback onSetHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SectionCard(
+      child: Row(
+        children: [
+          Icon(Symbols.height, color: theme.colorScheme.primary),
+          const SizedBox(width: AppSpacing.gutterSm),
+          Expanded(
+            child: Text(
+              'Set your height to estimate swing speed.',
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+          TextButton(onPressed: onSetHeight, child: const Text('Set height')),
+        ],
+      ),
     );
   }
 }

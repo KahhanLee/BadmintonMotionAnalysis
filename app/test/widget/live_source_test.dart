@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shuttlesense/domain/player_profile.dart';
 import 'package:shuttlesense/domain/user_role.dart';
 import 'package:shuttlesense/services/pose/live_pose_source.dart';
 
@@ -107,5 +108,44 @@ void main() {
     expect(source.running, isTrue);
     expect(find.text('Camera permission is off.'), findsNothing);
     expect(find.text('Ready'), findsOneWidget);
+  });
+
+  testWidgets('Live shows the estimated swing speed and no shuttle tile', (
+    tester,
+  ) async {
+    await openLive(tester);
+    expect(find.text('Swing speed'), findsOneWidget);
+    expect(find.text('Best swing'), findsOneWidget);
+    expect(find.textContaining('Shuttle speed'), findsNothing);
+    expect(find.textContaining('120+ FPS'), findsNothing);
+    expect(find.text('Swing to measure'), findsNothing);
+    expect(find.text('Measuring your body…'), findsOneWidget);
+  });
+
+  testWidgets('without a height Live asks for it, and saving it measures', (
+    tester,
+  ) async {
+    const noHeight = PlayerProfile(
+      id: 'no-height',
+      email: 'no.height@example.com',
+      displayName: 'No Height',
+      role: UserRole.club,
+    );
+    await pumpApp(tester, account: noHeight, poseSource: FakePoseSource());
+    await tester.tap(navLabel('Live'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Set your height to estimate swing speed.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Set height'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '172');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Set your height to estimate swing speed.'), findsNothing);
+    expect(find.text('Swing speed'), findsOneWidget);
   });
 }

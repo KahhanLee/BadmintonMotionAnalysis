@@ -110,6 +110,9 @@ class FakePoseSource implements LivePoseSource {
   /// Emits the mock-up smash pose.
   void emitPose(Duration at) => _frames.add(fixtureSmashPose(timestamp: at));
 
+  /// Emits [frame] as is.
+  void emitFrame(PoseFrame frame) => _frames.add(frame);
+
   /// Emits a frame with no visible person.
   void emitEmpty(Duration at) => _frames.add(PoseFrame.empty(at));
 }

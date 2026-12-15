@@ -85,7 +85,26 @@ void main() {
       expect(headlineSpeedText(live, SpeedUnit.kmh), endsWith(' swing'));
       expect(
         headlineSpeedText(FixtureSessions.eveningClubSparring, SpeedUnit.kmh),
+        endsWith(' swing'),
+      );
+    });
+
+    test('headline speed uses the shuttle only when it is shown', () {
+      expect(
+        headlineSpeedText(
+          FixtureSessions.eveningClubSparring,
+          SpeedUnit.kmh,
+          showShuttle: true,
+        ),
         '268 km/h',
+      );
+    });
+
+    test('the 120+ FPS chip is hidden with shuttle speed', () {
+      expect(HistoryFilter.visible(), isNot(contains(HistoryFilter.highFps)));
+      expect(
+        HistoryFilter.visible(showShuttle: true),
+        contains(HistoryFilter.highFps),
       );
     });
 

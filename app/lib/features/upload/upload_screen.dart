@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:shuttlesense/core/feature_flags.dart';
 import 'package:shuttlesense/core/router/app_tab.dart';
 import 'package:shuttlesense/core/theme/app_spacing.dart';
 import 'package:shuttlesense/core/theme/app_theme.dart';
@@ -72,7 +73,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
     return PageScaffold(
       header: const ScreenHeader(
         title: 'Upload & Calibrate',
-        subtitle: 'Clips up to 3 min · 120/240 FPS recommended',
+        subtitle: 'Clips up to 3 min · filmed from behind the baseline',
         actions: [TagPill('Cloud'), SizedBox(width: 8), SettingsAvatarButton()],
       ),
       bottom: FilledButton.icon(
@@ -188,11 +189,12 @@ class _ClipCard extends StatelessWidget {
             _Note(message, color: scheme.error),
           if (check case UploadEmpty(:final message))
             _Note(message, color: scheme.error),
-          if (check case UploadOk(lowFpsHint: true))
-            _Note(
-              'Below 120 FPS: shuttle speed will be an estimate.',
-              color: context.extraColors.warning,
-            ),
+          if (FeatureFlags.showShuttleSpeed)
+            if (check case UploadOk(lowFpsHint: true))
+              _Note(
+                'Shuttle speed needs 120+ FPS.',
+                color: context.extraColors.warning,
+              ),
           const SizedBox(height: AppSpacing.gutterSm),
           OutlinedButton.icon(
             onPressed: onPick,

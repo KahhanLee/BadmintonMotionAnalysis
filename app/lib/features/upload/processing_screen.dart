@@ -24,7 +24,7 @@ class ProcessingScreen extends ConsumerWidget {
   static const _stages = [
     ('Upload to cloud storage', 100, _StageState.done),
     ('MediaPipe pose extraction', 100, _StageState.done),
-    ('Shuttle tracking (120+ FPS)', 64, _StageState.running),
+    ('Swing speed and stroke detection', 64, _StageState.running),
     ('Generate report', 0, _StageState.queued),
   ];
 

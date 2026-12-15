@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:shuttlesense/core/feature_flags.dart';
 import 'package:shuttlesense/core/theme/app_spacing.dart';
 import 'package:shuttlesense/data/providers.dart';
 import 'package:shuttlesense/domain/session.dart';
@@ -49,16 +50,19 @@ class _ReportBodyState extends ConsumerState<ReportBody> {
       [...widget.session.strokes]
         ..sort((a, b) => a.impactAt.compareTo(b.impactAt));
 
-  /// The stroke shown on the video: the selected one, else the fastest smash.
+  /// The stroke shown on the video: the selected one, else the fastest.
   StrokeEvent? get _focus {
     if (_selected case final selected?) return selected;
     StrokeEvent? best;
     for (final s in _chronological) {
-      final speed = s.shuttleKmh ?? s.swingKmh;
-      if (best == null || speed > (best.shuttleKmh ?? best.swingKmh)) best = s;
+      if (best == null || _speedOf(s) > _speedOf(best)) best = s;
     }
     return best;
   }
+
+  /// Shuttle speed when shown (plan v1.4), else the swing speed.
+  static double _speedOf(StrokeEvent s) =>
+      (FeatureFlags.showShuttleSpeed ? s.shuttleKmh : null) ?? s.swingKmh;
 
   void _share() {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -73,7 +77,7 @@ class _ReportBodyState extends ConsumerState<ReportBody> {
     final theme = Theme.of(context);
     final focus = _focus;
     final subtitle = [s.name, ?s.courtLabel, '${s.fps} FPS'].join(' · ');
-    final maxSmash = s.maxSmashKmh;
+    final maxSmash = FeatureFlags.showShuttleSpeed ? s.maxSmashKmh : null;
     final avgSwing = s.avgSwingKmh;
     return PageScaffold(
       header: ScreenHeader(
@@ -130,6 +134,7 @@ class _ReportBodyState extends ConsumerState<ReportBody> {
                 value: unit.format(s.maxSwingKmh ?? 0),
                 caption: unit.label,
                 valueColor: theme.colorScheme.secondary,
+                trailing: const EstBadge(),
               ),
             MetricTile(
               compact: true,
@@ -137,6 +142,7 @@ class _ReportBodyState extends ConsumerState<ReportBody> {
               value: avgSwing == null ? '—' : unit.format(avgSwing),
               caption: unit.label,
               valueColor: theme.colorScheme.primary,
+              trailing: const EstBadge(),
             ),
           ],
         ),

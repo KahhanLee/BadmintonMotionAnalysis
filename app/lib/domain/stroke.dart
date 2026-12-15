@@ -34,7 +34,7 @@ class StrokeEvent {
   /// Time of impact from the start of the video.
   final Duration impactAt;
 
-  /// 2D wrist speed at impact (plan §0.5).
+  /// Estimated 3D wrist speed at impact, not racket-head speed (plan §0.5).
   final double swingKmh;
 
   /// Shuttle speed, or null when it couldn't be measured (live mode in the
