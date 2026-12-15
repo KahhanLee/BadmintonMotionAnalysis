@@ -178,6 +178,19 @@ void main() {
       expect(p.y, 0.25);
     });
 
+    test('depth is scaled by the upright width and never mirrored', () {
+      final p = normalizeLandmark(
+        x: 120,
+        y: 0,
+        z: -240,
+        rawWidth: 640,
+        rawHeight: 480,
+        rotationDegrees: 90,
+        mirror: true,
+      );
+      expect(p.z, -0.5);
+    });
+
     test('front camera mirrors x', () {
       final p = normalizeLandmark(
         x: 120,

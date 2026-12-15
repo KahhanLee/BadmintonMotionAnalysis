@@ -17,13 +17,16 @@ PlayerProfile testAccount(UserRole role) =>
 
 /// Pumps the whole app on a phone-sized screen.
 ///
-/// [role] signs in as that role's test account; null starts signed out.
+/// [role] signs in as that role's test account, or [account] as that
+/// profile; neither starts signed out.
 /// Fonts are system fonts because widget tests have no network.
 Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
   UserRole? role,
+  PlayerProfile? account,
   LivePoseSource poseSource = const UnsupportedPoseSource(),
 }) async {
+  final user = account ?? (role == null ? null : testAccount(role));
   tester.view
     ..physicalSize = const Size(430 * 3, 1600 * 3)
     ..devicePixelRatio = 3;
@@ -35,9 +38,7 @@ Future<ProviderContainer> pumpApp(
         appFontsProvider.overrideWithValue(AppFonts.system),
         authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
         livePoseSourceProvider.overrideWithValue(poseSource),
-        authControllerProvider.overrideWith(
-          () => AuthController(role == null ? null : testAccount(role)),
-        ),
+        authControllerProvider.overrideWith(() => AuthController(user)),
       ],
       child: const ShuttleSenseApp(),
     ),

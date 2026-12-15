@@ -5,9 +5,9 @@ import 'package:shuttlesense/domain/session.dart';
 import 'package:shuttlesense/domain/stroke.dart';
 
 /// Mock sessions for S1 (plan §2.3). Stroke count (48), max smash (268 km/h)
-/// and the three timeline highlights match the Stitch mock-ups. The average
-/// swing comes out lower than the mock's 136 km/h because net shots and
-/// serves are included; it's calculated, not hard-coded.
+/// and the three timeline highlights match the Stitch mock-ups. Swing
+/// speeds are wrist speeds (see [_wristShare]), so they are lower than the
+/// mock-up's; averages are calculated, not hard-coded.
 abstract final class FixtureSessions {
   static final today = DateTime(2026, 12, 8, 19, 30);
 
@@ -37,7 +37,7 @@ abstract final class FixtureSessions {
           type: StrokeType.smash,
           variant: 'Jump Smash',
           impactAt: Duration(minutes: 1, seconds: 14),
-          swingKmh: 148,
+          swingKmh: 41,
           shuttleKmh: 268,
           shuttleIsEstimate: false,
           confidence: 0.96,
@@ -46,7 +46,7 @@ abstract final class FixtureSessions {
           type: StrokeType.drop,
           variant: 'Fast Drop',
           impactAt: Duration(minutes: 1, seconds: 8),
-          swingKmh: 84,
+          swingKmh: 24,
           shuttleKmh: 118,
           shuttleIsEstimate: false,
           confidence: 0.91,
@@ -55,7 +55,7 @@ abstract final class FixtureSessions {
           type: StrokeType.clear,
           variant: 'High Clear',
           impactAt: Duration(seconds: 56),
-          swingKmh: 129,
+          swingKmh: 36,
           shuttleKmh: 192,
           shuttleIsEstimate: false,
           confidence: 0.89,
@@ -119,6 +119,10 @@ abstract final class FixtureSessions {
   /// Weekly peak smash for the History trend (W1..W6), km/h.
   static const weeklyPeakSmash = <double>[254, 257, 259, 262, 265, 268];
 
+  /// Weekly peak (wrist) swing for the History trend while shuttle speed is
+  /// hidden (plan v1.4), km/h.
+  static const weeklyPeakSwing = <double>[36, 37, 37, 39, 40, 41];
+
   /// Deterministic fake strokes: same seed, same data, so tests and
   /// screenshots stay stable.
   static List<StrokeEvent> _generate({
@@ -160,7 +164,7 @@ abstract final class FixtureSessions {
             type: type,
             variant: type.label,
             impactAt: Duration(seconds: 2 + random.nextInt(seconds - 4)),
-            swingKmh: swing.roundToDouble(),
+            swingKmh: (swing * _wristShare).roundToDouble(),
             shuttleKmh: shuttleMeasured ? shuttle.roundToDouble() : null,
             shuttleIsEstimate: !shuttleMeasured,
             confidence: 0.8 + random.nextDouble() * 0.18,
@@ -172,7 +176,14 @@ abstract final class FixtureSessions {
     return List.unmodifiable(strokes);
   }
 
-  /// (typical swing km/h, shuttle/swing ratio) per stroke type.
+  /// The mock-up's swing numbers look like racket-head speeds. The app
+  /// measures the wrist (plan §0.5), which moves far slower, so stored
+  /// swing speeds are scaled down to the wrist range S3 measures
+  /// (about 15–45 km/h). Shuttle speeds keep the mock-up's values.
+  static const _wristShare = 0.28;
+
+  /// (typical racket-scale swing km/h, shuttle/swing ratio) per stroke
+  /// type.
   static const _profiles = <StrokeType, (double, double)>{
     StrokeType.smash: (145, 1.75),
     StrokeType.clear: (128, 1.5),

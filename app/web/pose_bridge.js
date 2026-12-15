@@ -30,6 +30,12 @@ const LANDMARKS = 33;
 // 33 × (x, y, z) world landmarks in metres.
 const FLOATS_PER_POSE = LANDMARKS * 4 + LANDMARKS * 3;
 
+// Two landmarkers (S3 web FPS fix, lib/domain/detection_budget.dart):
+// `search` looks for MAX_POSES people so Dart can pick the nearest, and
+// `track` follows one. MediaPipe re-runs its slow person detector on every
+// frame where it finds fewer people than numPoses, so tracking one player
+// with `track` roughly halves the time per frame. Two instances, because
+// setOptions({numPoses}) rebuilds the graph and stalls for ~0.5 s.
 let landmarkerPromise = null;
 
 function loadLandmarker() {
@@ -39,22 +45,36 @@ function loadLandmarker() {
       const fileset = await vision.FilesetResolver.forVisionTasks(
         `${VISION_BASE}/wasm`,
       );
-      const options = (delegate) => ({
-        baseOptions: { modelAssetPath: MODEL_URL, delegate },
-        runningMode: 'VIDEO',
-        numPoses: MAX_POSES,
-      });
+      const response = await fetch(MODEL_URL);
+      if (!response.ok) throw new Error(`Model download: ${response.status}`);
+      // Downloaded once, shared by both landmarkers.
+      const model = new Uint8Array(await response.arrayBuffer());
+      const create = (delegate, numPoses) =>
+        vision.PoseLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetBuffer: model, delegate },
+          runningMode: 'VIDEO',
+          numPoses,
+        });
+      // Built in parallel; if one fails, close the other so a failed GPU
+      // attempt doesn't leak its context before the CPU retry.
+      const createBoth = async (delegate) => {
+        const [search, track] = await Promise.allSettled([
+          create(delegate, MAX_POSES),
+          create(delegate, 1),
+        ]);
+        if (search.status === 'fulfilled' && track.status === 'fulfilled') {
+          return { search: search.value, track: track.value };
+        }
+        for (const made of [search, track]) {
+          if (made.status === 'fulfilled') made.value.close();
+        }
+        throw search.status === 'rejected' ? search.reason : track.reason;
+      };
       try {
-        return await vision.PoseLandmarker.createFromOptions(
-          fileset,
-          options('GPU'),
-        );
+        return await createBoth('GPU');
       } catch (gpuError) {
         console.warn('Pose GPU delegate failed, using CPU', gpuError);
-        return await vision.PoseLandmarker.createFromOptions(
-          fileset,
-          options('CPU'),
-        );
+        return await createBoth('CPU');
       }
     })();
     // Let a later call retry after a network failure.
@@ -71,7 +91,7 @@ const state = new WeakMap();
 function videoState(video) {
   let s = state.get(video);
   if (!s) {
-    s = { stream: null, loopToken: 0, isFile: false };
+    s = { stream: null, loopToken: 0, isFile: false, tracking: false };
     state.set(video, s);
   }
   return s;
@@ -212,6 +232,8 @@ window.shuttlePose = {
   startLoop(video, onResult) {
     const s = videoState(video);
     const token = ++s.loopToken;
+    // Every run starts by searching for several people.
+    s.tracking = false;
     const useFrameCallback = 'requestVideoFrameCallback' in video;
     const schedule = () =>
       useFrameCallback
@@ -220,8 +242,10 @@ window.shuttlePose = {
     let lastTime = -1;
     const step = async (_now, metadata) => {
       if (s.loopToken !== token) return;
-      const landmarker = await loadLandmarker().catch(() => null);
+      const landmarkers = await loadLandmarker().catch(() => null);
       if (s.loopToken !== token) return;
+      const landmarker =
+        landmarkers && (s.tracking ? landmarkers.track : landmarkers.search);
       if (landmarker && video.readyState >= 2 && video.currentTime !== lastTime) {
         lastTime = video.currentTime;
         // MediaPipe VIDEO mode needs timestamps that only increase, so it
@@ -239,6 +263,12 @@ window.shuttlePose = {
       schedule();
     };
     schedule();
+  },
+
+  // How many people to look for from the next frame on: 1 follows one
+  // player (fast), anything else searches for MAX_POSES.
+  setNumPoses(video, count) {
+    videoState(video).tracking = Math.round(count) === 1;
   },
 
   stop(video) {

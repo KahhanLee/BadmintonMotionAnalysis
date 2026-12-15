@@ -90,9 +90,15 @@ class PoseTracker {
   final double maxJump;
 
   ({double x, double y})? _last;
+  bool _switched = false;
+
+  /// True when the last [select] picked a different person than the one
+  /// followed before (not true for the first pick after a reset or loss).
+  bool get lastSelectionSwitched => _switched;
 
   /// Index of the pose to follow, or null when nobody is visible.
   int? select(List<List<PoseLandmark>> poses, {double aspectRatio = 1}) {
+    _switched = false;
     final largest = PoseSelection.largest(poses, aspectRatio: aspectRatio);
     if (largest == null) {
       _last = null;
@@ -100,6 +106,7 @@ class PoseTracker {
     }
     var chosen = largest;
     final last = _last;
+    var followed = last == null;
     if (last != null) {
       int? nearest;
       var nearestDistance = double.infinity;
@@ -126,15 +133,22 @@ class PoseTracker {
               aspectRatio: aspectRatio,
             ) ??
             0;
-        if (largestArea <= nearestArea * switchRatio) chosen = nearest;
+        if (largestArea <= nearestArea * switchRatio) {
+          chosen = nearest;
+          followed = true;
+        }
       }
     }
+    _switched = !followed;
     _last = _centre(poses[chosen], aspectRatio);
     return chosen;
   }
 
   /// Forget the tracked player (e.g. a new video starts).
-  void reset() => _last = null;
+  void reset() {
+    _last = null;
+    _switched = false;
+  }
 
   static ({double x, double y})? _centre(
     List<PoseLandmark> pose,

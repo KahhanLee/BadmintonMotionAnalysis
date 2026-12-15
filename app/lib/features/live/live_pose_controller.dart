@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shuttlesense/domain/pose.dart';
 import 'package:shuttlesense/domain/pose_metrics.dart';
+import 'package:shuttlesense/domain/swing_tracker.dart';
 import 'package:shuttlesense/services/pose/live_pose_source.dart';
 
 /// Owns the camera/video lifecycle for the Live screen.
@@ -48,6 +49,10 @@ class LivePoseController extends ChangeNotifier {
   PoseFrame? _frame;
   String? _error;
 
+  bool _rightHanded = true;
+  double? _heightCm;
+  late SwingTracker _swing = _newSwingTracker();
+
   bool get isSupported => _source.isSupported;
   bool get supportsVideoFile => _source.supportsVideoFile;
   bool get isRunning => _running;
@@ -76,6 +81,22 @@ class LivePoseController extends ChangeNotifier {
   String? get error => _error;
 
   double get fps => _fps.fps;
+
+  /// Estimated swing speed and swings since the source started (S3).
+  SwingState get swing => _swing.state;
+
+  /// Sets the player details swing speed depends on. A change starts the
+  /// swing stats over, since the scale or the racket hand changed.
+  void configureSwing({required bool rightHanded, required double? heightCm}) {
+    if (rightHanded == _rightHanded && heightCm == _heightCm) return;
+    _rightHanded = rightHanded;
+    _heightCm = heightCm;
+    _swing = _newSwingTracker();
+    _notify();
+  }
+
+  SwingTracker _newSwingTracker() =>
+      SwingTracker(rightHanded: _rightHanded, heightCm: _heightCm);
 
   /// Shown when a source fails in an unexpected way.
   static const unexpectedError =
@@ -182,6 +203,8 @@ class LivePoseController extends ChangeNotifier {
         await _source.start(input);
         _running = true;
         _runningInput = input;
+        // A new camera run or video starts the swing stats over.
+        _swing = _newSwingTracker();
       } on PoseSourceException catch (e) {
         _error = e.message;
       } finally {
@@ -204,10 +227,12 @@ class LivePoseController extends ChangeNotifier {
     // An empty frame means "no person"; drop the skeleton instead of
     // freezing the last one.
     _frame = frame.hasPerson ? frame : null;
+    _swing.update(_frame, aspectRatio: _source.previewAspectRatio ?? 1);
     _staleTimer?.cancel();
     _staleTimer = Timer(staleAfter, () {
       _frame = null;
       _fps.reset();
+      _swing.interrupt();
       _notify();
     });
     _notify();
@@ -217,6 +242,7 @@ class LivePoseController extends ChangeNotifier {
     _staleTimer?.cancel();
     _frame = null;
     _fps.reset();
+    _swing.interrupt();
   }
 
   Future<void> _safeStop() async {

@@ -18,6 +18,7 @@ import 'package:shuttlesense/features/live/live_pose_controller.dart';
 import 'package:shuttlesense/features/live/live_source_bar.dart';
 import 'package:shuttlesense/features/live/live_viewfinder.dart';
 import 'package:shuttlesense/features/live/save_session_sheet.dart';
+import 'package:shuttlesense/features/settings/height_dialog.dart';
 import 'package:shuttlesense/services/pose/live_pose_source.dart';
 import 'package:shuttlesense/widgets/page_scaffold.dart';
 import 'package:shuttlesense/widgets/pills.dart';
@@ -27,8 +28,8 @@ import 'package:shuttlesense/widgets/pills.dart';
 /// Where a live pose source exists it shows the real skeleton, FPS and
 /// framing: web uses the webcam or a local video file (MediaPipe JS),
 /// Android/iOS the camera (ML Kit). Elsewhere it runs in demo mode with the
-/// mock-up pose and sample numbers, clearly marked DEMO. Stroke labels (S4)
-/// and swing speed (S3) aren't live yet.
+/// mock-up pose and sample numbers, clearly marked DEMO. Swing speed is an
+/// estimate from 3D landmarks (S3); stroke labels arrive in S4.
 class LiveScreen extends ConsumerStatefulWidget {
   const LiveScreen({super.key});
 
@@ -62,6 +63,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   @override
   void initState() {
     super.initState();
+    _configureSwing(ref.read(authControllerProvider));
     _lifecycle = AppLifecycleListener(
       onShow: () => _setForeground(true),
       onResume: () => _setForeground(true),
@@ -158,8 +160,29 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
       _recording || _demo || (_camera.isRunning && !_camera.isVideoFile);
 
   void _notYet(String what) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('$what arrives in phase S3.')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('$what arrives in a later phase.')));
+  }
+
+  void _configureSwing(PlayerProfile? profile) => _camera.configureSwing(
+    rightHanded: profile?.handedness != Handedness.left,
+    heightCm: profile?.heightCm,
+  );
+
+  Future<void> _setHeight() async {
+    final auth = ref.read(authControllerProvider.notifier);
+    final cm = await showHeightDialog(
+      context,
+      initial: ref.read(authControllerProvider)?.heightCm,
+    );
+    if (cm == null || !mounted) return;
+    final saved = await auth.updateProfile((p) => p.copyWith(heightCm: cm));
+    if (!saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't save your height. Try again.")),
+      );
+    }
   }
 
   @override
@@ -177,6 +200,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     // Keep the provider (and the camera) alive while this screen exists.
     ref.watch(livePoseSourceProvider);
     final profile = ref.watch(authControllerProvider);
+    ref.listen(authControllerProvider, (_, next) => _configureSwing(next));
     final rightHanded = profile?.handedness != Handedness.left;
     final calibrated = profile?.heightCm != null;
     final fpsText = _demo ? 'DEMO' : '${_camera.fps.round()} FPS';
@@ -222,7 +246,12 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             onUseCamera: () => unawaited(_camera.useCamera()),
             onChooseVideo: () => unawaited(_chooseVideo()),
           ),
-        LiveSpeedCards(demo: _demo),
+        LiveSpeedCards(
+          demo: _demo,
+          swing: _camera.swing,
+          active: _camera.isRunning,
+          onSetHeight: () => unawaited(_setHeight()),
+        ),
         LiveControls(
           recording: _recording,
           elapsed: _elapsed,

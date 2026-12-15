@@ -181,6 +181,7 @@ class MlKitPoseSource implements LivePoseSource {
       final p = normalizeLandmark(
         x: lm.x,
         y: lm.y,
+        z: lm.z,
         rawWidth: image.width.toDouble(),
         rawHeight: image.height.toDouble(),
         rotationDegrees: rotation,
@@ -189,7 +190,7 @@ class MlKitPoseSource implements LivePoseSource {
       landmarks[index] = PoseLandmark(
         p.x,
         p.y,
-        z: lm.z,
+        z: p.z,
         visibility: lm.likelihood,
       );
     });
