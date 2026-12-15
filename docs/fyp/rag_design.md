@@ -1,7 +1,9 @@
 # RAG AI Coach — Design
 
 > Phase **E3** of the plan (§0.10). Service: `coach/` (Python, FastAPI).
-> Status: design. Nothing here is built yet. Decisions marked **(decide in E3)** are settled when the phase starts.
+> Status: first version built in `coach/` on 2026-12-15. `coach/README.md` describes what exists and its limits; this file is the full design.
+> Differences so far: papers come from PubMed Central only (no Wikipedia), the API takes the session in the request (`POST /coach/tips`) until S5 adds a sessions table, there is no `phase` tag or answer cache, and Claude, reranking and faithfulness scoring are not built.
+> Decisions marked **(decide in E3)** are settled when the phase starts.
 > Related: plan §0.7 (data rules), §0.9 (Python components), §0.11 (SDLC).
 
 ## 1. Purpose

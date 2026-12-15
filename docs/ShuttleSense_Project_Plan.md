@@ -210,7 +210,7 @@ Label the result "Est. shuttle speed" and state the assumptions in the README.
 - [ ] S7 Report & history
 - [ ] E1 Biomechanics (joint angles, kinetic chain; Dart live + Python offline, shared golden tests)
 - [ ] E2 Pro-stroke comparison (DTW against dataset references)
-- [ ] E3 RAG AI coach (`coach/` service, pgvector hybrid search, citations, Gemini vs Claude eval)
+- [ ] E3 RAG AI coach (`coach/` service, pgvector hybrid search, citations, Gemini vs Claude eval): pipeline started early on 2026-12-15 (ingest, hybrid search, cited answers, API, retrieval eval with 22 questions, live Gemini run on the demo session). **Open:** human check of the eval labels, pgvector on Supabase, faithfulness eval, Claude comparison, app screen
 - [ ] E4 View-gap study (broadcast vs behind-baseline, real-angle test set)
 - [ ] E5 Fatigue trend + footwork heatmap
 - [ ] S8 Ship + FYP evaluation (demo video / README numbers / APK / SUS test / traceability matrix)
