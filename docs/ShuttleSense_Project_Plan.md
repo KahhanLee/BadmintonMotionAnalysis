@@ -4,11 +4,12 @@
 > **Working name:** ShuttleSense AI (codename: `BadmintonMotionAnalysis`)
 > **Tagline:** *See every swing. Measure every smash.*
 > **Document owner:** Solo developer (mobile + ML + backend), building with AI-assisted "vibe coding"
-> **Status:** Planning, v1.4. **The current plan is the Solo Resume MVP in [§0](#0-current-plan-solo-resume-mvp).** Sections 1–18 describe the full product vision and stay as the long-term reference.
+> **Status:** Planning, v1.5. **The current plan is the Solo Resume MVP in [§0](#0-current-plan-solo-resume-mvp)**, now also the developer's **final year project (FYP)**. Sections 1–18 describe the full product vision and stay as the long-term reference.
 
 ### Changelog
 | Version | Change |
 |---|---|
+| v1.5 | **The project is now also an FYP** (academic, never launched or sold), so quality and evaluation matter more than speed. Added **Python components** (§0.9: `ml/`, `worker/`, new `coach/` service, one Python toolchain with CI), **extension phases E1–E5** (§0.10: biomechanics, pro-stroke comparison with DTW, RAG AI coach, a study of the broadcast vs behind-baseline view gap, fatigue + footwork), and an **SDLC / Agile methodology with FYP deliverables** (§0.11). Data rules cover knowledge sources too (§0.7). S8 now also covers the FYP evaluation |
 | v1.4 | **No self-recorded data.** The stroke model trains on public broadcast-angle datasets (§0.4). Users film from a **tripod behind the baseline**. Swing speed is an estimate from 3D landmarks (§0.5). **Shuttle speed moves to a stretch goal** for ≥ 120 FPS uploads, measured from flight time (§0.5a). `drive` added back. Where §1–18 assume a side view or shuttle speed, §0 wins for the MVP |
 | v1.3 | Added **§0 Solo Resume MVP** (solo developer, Android-first, ~10 weeks, reduced scope). Role-aware navigation decided (§2.1). Score entry location defined (§3.7). Mock-up fixes listed (§2.3). Fixed stale notes: §11.4 mock-up note, ETA wording in §15, changelog order |
 | v1.2 | Full match redefined as **one game to 21 points** (no best-of-3); full-match upload limit lowered from 60 min to **30 min**; scoring & rally tracking added |
@@ -43,14 +44,18 @@
 ## 0. Current Plan: Solo Resume MVP
 
 > **Context:** one developer, building with AI coding assistants, on a **Windows** PC. Goal: a working, demo-able app with real measured results, finished fast enough to put on an internship resume. The full plan in §1–18 assumes a 4-person team and 22 weeks; done solo it would take ~44 weeks. This section cuts it down to **~10 weeks** (assumes ~20–25 h/week).
+>
+> **v1.5:** the project is also the developer's **FYP**. It is academic and non-commercial: it is never launched publicly or sold. The MVP (S0–S8) stays the spine. Extension phases E1–E5 (§0.10) add depth for the FYP report, and the Python components (§0.9) show Python/ML engineering next to Flutter. Estimated total: about 16–18 weeks.
 
-### 0.1 What a recruiter needs to see
+### 0.1 What a recruiter (and the FYP examiner) needs to see
 1. A **demo video** (60–90 s): live skeleton overlay → stroke label → swing speed → session report.
 2. A **GitHub README** with GIFs, an architecture diagram, and **real numbers**: live FPS on your phone, stroke classifier macro-F1 on players the model never saw, and an honest note on how swing speed is estimated and where it falls short.
 3. An **installable APK** (GitHub Release).
 4. Clean repo: monorepo layout (§10), CI that runs tests, a few well-tested core modules.
+5. **(v1.5) Python that holds up on its own:** a typed, tested Python codebase (`ml/`, `worker/`, `coach/`) with its own CI (§0.9).
+6. **(v1.5) FYP report material:** requirements, design, a test and evaluation chapter with real numbers, and the SDLC record of how it was built (§0.11).
 
-Everything below is chosen to get those four things.
+Everything below is chosen to get those things.
 
 ### 0.2 Scope: MVP vs later
 
@@ -66,7 +71,8 @@ Everything below is chosen to get those four things.
 | Calibration | **Player-height scale** first, 4-corner court homography second | — |
 | Report & history | Summary cards, timeline, filter chips, speed chart, stroke distribution, 6-week trend (F10, F11) | Highlight reel, share link (F15) |
 | Beginner home | Weekly path + today's focus + form score, from fixtures plus real session data (F13) | — |
-| Improve tab | Static drill library + simple rule-based tips from the latest session (stretch) | Full AI Improve plan (F14) |
+| Improve tab | Static drill library + simple rule-based tips from the latest session (stretch). **v1.5:** RAG AI coach with cited tips (E3, §0.10) | Full AI Improve plan (F14) |
+| Analysis depth (v1.5) | Joint angles + kinetic chain (E1), pro-stroke comparison with DTW (E2), fatigue trend + footwork heatmap (E5) | Doubles analysis, rally tracking |
 | Settings | Handedness, units, height, camera guide, delete account (F12) | Auto-delete raw videos |
 | Doubles, club | — | F18, F19 |
 | Offline DB (Drift) | — (Supabase only, online) | Offline-first sync |
@@ -83,6 +89,9 @@ Everything below is chosen to get those four things.
 | Upload processing | **Python worker** (MediaPipe + OpenCV) that polls the `jobs` table. Runs on your PC during development, deploy to Modal/Railway later | No queue infrastructure. Still shows a Python/ML backend on the resume |
 | State / routing / charts | Riverpod, go_router, fl_chart | As in §5 |
 | Video trim / highlight reel | — (deferred) | `ffmpeg_kit_flutter` was retired in 2025; pick a maintained fork when needed |
+| Python components (v1.5) | `ml/`, `worker/`, `coach/` with uv, ruff, mypy, pytest, pydantic (§0.9) | Python/ML engineering on the resume, separate from Flutter |
+| AI coach LLM (v1.5) | Behind a `CoachModel` interface in `coach/`: **Gemini API free tier** for development, Claude as a second provider to compare (E3) | Free while building; the comparison becomes an evaluation result |
+| AI coach retrieval (v1.5) | **Supabase Postgres + pgvector**. Embeddings from a local open-source model (sentence-transformers) or the Gemini embedding API | No extra database service; local embeddings are free and repeatable |
 
 > **Worker speed note:** a 3-min 120 FPS clip has 21,600 frames. Run pose at 30–60 FPS on CPU and go back to full FPS only within ±0.25 s of each detected impact.
 
@@ -145,7 +154,8 @@ Label the result "Est. shuttle speed" and state the assumptions in the README.
 | **S5 Auth + data** | 6–7 | Create the Supabase project, Supabase auth (email, Google), tables `users, sessions, strokes, session_summaries, jobs` (subset of §8), save live sessions | A live session saves and shows up after restarting the app |
 | **S6 Upload** | 7–8 | Pick clip ≤ 3 min → Storage → Python worker → strokes saved → processing screen polls `jobs` | A recorded clip turns into a report |
 | **S7 Report & history** | 8–9 | Real data in report, timeline (tap → seek), charts, 6-week trend, beginner form score | Report and History show real sessions |
-| **S8 Ship** | 9–10 | Get a real Android phone, measure live FPS (target ≥ 20), bug fixes, demo video, README with numbers, APK release. Stretch: shuttle speed on ≥ 120 FPS uploads (§0.5a), real-angle test set (§0.4), rule-based Improve tips | The four items in §0.1 exist |
+| *E1–E5* | *10–15* | *v1.5 extension phases, after S7 and before S8 (§0.10)* | |
+| **S8 Ship + FYP evaluation** | 16–18 | Get a real Android phone, measure live FPS (target ≥ 20), bug fixes, demo video, README with numbers, APK release. **v1.5:** usability test (SUS questionnaire, 5–8 people, no filming), final evaluation numbers, traceability matrix complete (§0.11). Stretch: shuttle speed on ≥ 120 FPS uploads (§0.5a), rule-based Improve tips | Everything in §0.1 exists |
 
 ### 0.7 Vibe-coding guardrails
 - **One phase at a time**, one feature per AI session. Commit as soon as something works in Chrome (or on a phone).
@@ -165,6 +175,13 @@ Label the result "Est. shuttle speed" and state the assumptions in the README.
 - Never commit or redistribute videos. Only extracted landmarks are kept, in `ml/data/` (gitignored).
 - Cite every dataset in the README.
 
+**Data rules (v1.5, knowledge sources and the FYP):**
+- Datasets and coaching knowledge come from **existing published sources** (datasets, papers, Wikipedia, coaching material). Non-commercial academic use is allowed by most of them, but read each licence; some need a request form first.
+- Keep one list, `docs/data_sources.md`: name, link, licence, what it's used for, date accessed. The FYP report and README cite from it.
+- **The repo is public.** It holds only download/processing scripts and that list, never raw dataset files or copied coaching text. Raw knowledge text lives in `coach/data/` (gitignored) or in the private Supabase database.
+- No real user data goes to a free-tier LLM. The Gemini free tier may use prompts to improve Google's products, so send only demo and fixture sessions.
+- The LLM and embedding API keys live only in `coach/`'s local env file or the host's secret store, **never in the Flutter app or `app/env.json`**.
+
 **UI changes from v1.4 (do in S3):** the S1 screens still assume shuttle speed and a side view.
 - Camera Guide card: behind-the-baseline tripod only; drop the Side View tile and the "120/240 FPS for shuttle speed" tip.
 - Live: remove the "Shuttle speed" tile; label the swing speed "Est.".
@@ -178,22 +195,71 @@ Label the result "Est. shuttle speed" and state the assumptions in the README.
 
 **Open items from the S2 review (handle in the named phase):**
 - **S8 gate:** no CDN imports in a release build. Self-host `@mediapipe/tasks-vision` (bundle + wasm) and `pose_landmarker_lite.task` under `web/`, then add a Content-Security-Policy. Today `web/pose_bridge.js` loads both from jsDelivr / Google Storage at runtime.
-- **S3:** web pose FPS is low on an integrated GPU (Intel UHD, release build: about 11–12 FPS on video files; debug build 5–9). Detection takes about 65 ms per frame with `numPoses: 3`, and about 35 ms with 1, because MediaPipe re-runs the person detector every frame while fewer people than `numPoses` are found. Before S3 swing speed relies on it: try `numPoses: 1` once a person is locked (re-detect with 3 on loss), or move detection to a Web Worker. Android FPS is measured separately in S8.
+- **S3:** web pose FPS is low on an integrated GPU (Intel UHD, release build: about 11–12 FPS on video files; debug build 5–9). Detection takes about 65 ms per frame with `numPoses: 3`, and about 35 ms with 1, because MediaPipe re-runs the person detector every frame while fewer people than `numPoses` are found. Before S3 swing speed relies on it: try `numPoses: 1` once a person is locked (re-detect with 3 on loss), or move detection to a Web Worker. Android FPS is measured separately in S8. **Done in S3:** two landmarkers, switched per frame (`setOptions({numPoses})` stalled ~0.5 s per change in the app). Note the S2 figure was partly the test clip: a still-image WebM drops duplicate frames, so the browser delivered few frames. Measure FPS on a clip with real motion.
+- **E4 (from S3):** swing speed is averaged over one frame gap, so peaks read low at low FPS. In a simulation a 43 km/h wrist peak reads about 25 km/h at 12 FPS and 39 km/h at 30 FPS. Quantify this in the view-gap study and say so in the README.
 - **S6:** check the size and type of the picked video file before processing (the live video-file mode plays any browser-supported file and never uploads it).
 
 ### 0.8 Progress tracker (solo)
 - [x] S0 Setup (2026-12-08)
 - [x] S1 Static UI (2026-12-08): 10 MVP screens + coach placeholder on fixtures, fake auth with the 5 Supabase test accounts, 109 tests
 - [x] S2 Live pose (2026-12-10): web MediaPipe Tasks Vision 1.3.0 source (webcam + video file, largest-person tracker, media-time clock), back-view framing check, retry and error messages, ML Kit source on the new `PoseInput` interface, 165 tests. Open: ML Kit untested on a device, web FPS (see S2 review items), CDN self-hosting in S8
-- [ ] S3 Swing speed
+- [ ] S3 Swing speed: code done 2026-12-15, exit check open. Done: `BodyScale` (bone lengths ÷ 0.779, Drillis & Contini), One-Euro filter (tuned on a simulated smash), 3D wrist speed with gap/switch/glitch resets, `ImpactDetector` (15 km/h threshold, hysteresis, 400 ms refractory), live tiles with EST. badge and a height prompt, ML Kit z normalised, v1.4 UI clean-up behind `FeatureFlags.showShuttleSpeed`, fixture swings rescaled to wrist range, 223 tests. Web FPS fix: two landmarkers (search 3 / track 1, `DetectionBudget`), measured on Intel UHD: detection 24.2 → 11.1 ms per frame, a 30 FPS clip went from 20.4 to 29.6 FPS (the clip's cap). **Open:** run a public behind-the-baseline clip and check that one swing gives one reading in a plausible range (the exit criterion); no such clip is on this PC yet
 - [ ] S4 Strokes (public skeletons extracted / baseline / GRU / model in app)
 - [ ] S5 Auth + data
 - [ ] S6 Upload
 - [ ] S7 Report & history
-- [ ] S8 Ship (demo video / README numbers / APK)
+- [ ] E1 Biomechanics (joint angles, kinetic chain; Dart live + Python offline, shared golden tests)
+- [ ] E2 Pro-stroke comparison (DTW against dataset references)
+- [ ] E3 RAG AI coach (`coach/` service, pgvector hybrid search, citations, Gemini vs Claude eval)
+- [ ] E4 View-gap study (broadcast vs behind-baseline, real-angle test set)
+- [ ] E5 Fatigue trend + footwork heatmap
+- [ ] S8 Ship + FYP evaluation (demo video / README numbers / APK / SUS test / traceability matrix)
 - [ ] Stretch: shuttle speed on ≥ 120 FPS uploads (homography + flight time + drag model, §0.5a)
-- [ ] Stretch: real-angle test set (hand-labelled YouTube behind-court strokes)
 - [ ] Stretch: rule-based Improve tips
+- [ ] FYP report chapters (§0.11)
+
+### 0.9 Python components (v1.5)
+The Flutter app does everything live and on-device. Python does the offline, heavy and data work. Three folders, **one toolchain**:
+
+| Folder | What it does | Phase | Python skills shown |
+|---|---|---|---|
+| `ml/` | Download and extract dataset skeletons (MediaPipe Python), label mapping, augmentation, baseline (scikit-learn Random Forest) + GRU/1D-CNN training, export, evaluation (macro-F1, confusion matrix), the view-gap study | S4, E2, E4 | NumPy, pandas, scikit-learn, Keras/PyTorch, experiment tracking |
+| `worker/` | Upload processing: polls `jobs`, runs pose on the clip, finds impacts, classifies strokes, computes speed, biomechanics, DTW comparison, fatigue and footwork, writes results to Supabase | S6, E1, E2, E5 | OpenCV, MediaPipe, signal processing, DTW, homography, Supabase client |
+| `coach/` (new) | **FastAPI** service for the AI coach: knowledge ingestion and chunking, embeddings, hybrid retrieval (pgvector + Postgres full-text, merged with RRF), prompt building, the `CoachModel` interface (Gemini / Claude), cited answers, the RAG evaluation harness | E3 | FastAPI, pydantic, async, RAG, LLM APIs, evaluation |
+
+**Toolchain (all three):** Python 3.12, `uv` for environments, `ruff` (lint + format), `mypy --strict` on library code, `pytest` with coverage ≥ 80% on the maths and retrieval code, pydantic models at every boundary, and a GitHub Actions job `python-ci.yml` alongside the Flutter CI. Set it up at the start of S4, the first Python phase. **Ask before adding each new package** (same rule as Flutter).
+
+**Shared maths, two languages.** Live features (Dart) and upload features (Python) compute the same things: speed, joint angles, impact detection. To keep them in step, store **golden test fixtures** (landmark sequences as JSON plus expected outputs) in `fixtures/golden/`. The Dart tests and the pytest suite both check against them. That's worth a paragraph in the FYP report.
+
+**How the app reaches `coach/`:** HTTPS with the user's Supabase JWT, verified by the service. It runs on the dev PC during development; for the demo, deploy it on a free tier (e.g. Render or Hugging Face Spaces) or run it locally. Keys stay in the service (§0.7).
+
+### 0.10 Extension phases (v1.5)
+Run after S7, in this order. Each one ends with a number in the README or the FYP report.
+
+| Phase | Weeks | Build | Done when |
+|---|---|---|---|
+| **E1 Biomechanics** | 10–11 | Joint angles at impact (elbow, shoulder, knee, trunk rotation) from 3D landmarks; **kinetic chain** order and timing (hip → shoulder → elbow → wrist peak angular speed). Dart for live, Python in `worker/` for uploads, shared golden tests | The report shows angles + chain timing per stroke; both languages pass the same golden tests |
+| **E2 Pro-stroke comparison** | 11–12 | Reference strokes per class from dataset skeletons (landmarks only). **DTW** aligns the user's stroke to the nearest reference, giving a similarity score and the frames where they differ most. Overlay both skeletons in the report | Similarity scores rank good and poor strokes plausibly on held-out data |
+| **E3 RAG AI coach** | 12–14 | `coach/` service (§0.9). Knowledge base from published sources, tagged by stroke / phase / fault. Hybrid search in pgvector. The coach prompt combines session metrics + E1/E2 results + retrieved chunks + the player's history (SQL, not vectors), and every tip **cites its source**. Eval set of ~50 questions: Recall@5, faithfulness (LLM judge, spot-checked by hand), latency, cost. Run it on **Gemini and Claude** | Report and Improve show cited tips; eval numbers for both models are in the report |
+| **E4 View-gap study** | 14–15 | Hand-label 100–200 strokes from YouTube behind-court amateur clips (a key-press tool, no filming, videos not kept). Compare macro-F1 on the dataset test split vs this real-angle set; test whether the camera augmentation (§0.4) narrows the gap | A table: dataset F1 vs real-angle F1, with and without augmentation |
+| **E5 Fatigue + footwork** | 15 | Swing speed and form-score trend across a session (fatigue); ankle positions → court homography → coverage heatmap | Both charts in the report for an upload |
+
+### 0.11 Methodology (SDLC) and FYP deliverables (v1.5)
+**Model: Agile, iterative and incremental.** Each phase (S0–S8, E1–E5) is one sprint with a goal and a "done when" test. That suits a solo project whose requirements change as results come in (for example v1.4 dropping self-recorded data). It also shows up in the git history: one branch and PR per phase, merged after review and green CI.
+
+| SDLC stage | Artefact (in `docs/fyp/`) | When |
+|---|---|---|
+| Planning | This plan, risk list (§16), Gantt chart from §0.6 + §0.10 | Done; update per phase |
+| Requirements | `SRS.md`: functional + non-functional requirements (e.g. live FPS ≥ 20, video never uploaded in live mode), use-case diagram, user roles | Before S3 |
+| Design | Architecture diagram, ERD of the Supabase tables, sequence diagrams (live pose, upload job, RAG coach), UI (Stitch mock-ups) | Before the phase that builds each part |
+| Implementation | Phase branches and PRs, code review per phase (as in S2) | Each sprint |
+| Testing | Unit + widget tests (Dart), pytest, golden tests, ML evaluation (F1), RAG evaluation, manual browser/phone QA, **usability test (SUS)** | Each sprint; SUS in S8 |
+| Deployment | APK release, hosted web build, `coach/` deployment | S8 |
+| Evaluation | Results vs requirements, limitations, future work | S8 |
+
+**Traceability matrix** (`docs/fyp/traceability.md`): requirement ID → design element → code → test → result. Add rows as each phase lands; the S2 QA requirement check is the first example.
+
+**Sprint record:** after each phase, add 3–5 lines to `docs/fyp/sprint_log.md`: goal, what changed, problems, the decision made (e.g. the S2 MediaPipe FPS finding). This becomes the implementation chapter.
 
 ---
 
