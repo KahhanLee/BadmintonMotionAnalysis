@@ -53,3 +53,9 @@ worker/tmp/
 
 # Local tool output (contains absolute local paths)
 graphify-out/
+
+# AI coach knowledge text: third-party content, rebuilt with coach.ingest
+coach/data/
+
+# Personal study notes
+notes/
