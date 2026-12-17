@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shuttlesense/domain/player_follower.dart';
 import 'package:shuttlesense/domain/pose.dart';
 import 'package:shuttlesense/services/pose/pose_source_stub.dart'
     if (dart.library.js_interop) 'package:shuttlesense/services/pose/web_pose_source.dart'
@@ -28,6 +29,20 @@ abstract interface class LivePoseSource {
   /// Width ÷ height of the running preview, or null to fill the frame.
   /// Landmarks are normalised to this picture.
   double? get previewAspectRatio;
+
+  /// Whether [choosePlayer] works (web). Elsewhere the model finds one
+  /// person by itself.
+  bool get canChoosePlayer;
+
+  /// Follows whoever is at this point of the preview ([x] and [y] from 0 to
+  /// 1) from now on.
+  void choosePlayer(double x, double y);
+
+  FollowState get followState;
+
+  /// Pauses or continues a video file, so the user can tap a player who
+  /// stands still. Does nothing for a camera.
+  void setPaused(bool paused);
 
   /// Opens the camera or video and starts detecting. Throws
   /// [PoseSourceException] with a user-facing message (e.g. camera

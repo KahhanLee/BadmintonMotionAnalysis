@@ -32,8 +32,20 @@ on 2026-12-15. `coach/src/coach/sources.py` refuses a paper that isn't CC BY.
 | Sheng et al., 2022 | [The Influence of Technical and Contextual Variables of the Last Stroke on Point Outcome in Men’s and Women’s Singles Badminton](https://pmc.ncbi.nlm.nih.gov/articles/PMC8784413/) | CC BY |
 | Chua et al., 2021 | [Effectiveness of On-Court Resistive Warm-Ups on Change of Direction Speed and Smash Velocity during a Simulated Badminton Match Play in Well-Trained Players](https://pmc.ncbi.nlm.nih.gov/articles/PMC8544594/) | CC BY |
 
+## Stroke recognition
+
+Downloaded on 2026-12-15 into `ml/data/`, which git ignores. The skeletons come
+from broadcast matches, so the repo holds no clip, label file or skeleton from
+them, only the trained model.
+
+| Authors | Data | Use | Licence |
+|---|---|---|---|
+| Wang et al., KDD 2023 | [ShuttleSet](https://github.com/wywyWang/CoachAI-Projects/tree/main/ShuttleSet) | Which player hit which stroke in 44 professional singles matches | MIT (repository) |
+| Chang, CVPR Workshops 2026 | [BST](https://github.com/Va6lue/BST-Badminton-Stroke-type-Transformer) | Corrected ShuttleSet labels, and the skeletons around each hit (2D, 30 frames) | MIT (repository) |
+
 ## Models
 
 | Model | Use | Licence |
 |---|---|---|
 | [BAAI/bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) | Text embeddings for the AI coach | MIT |
+| [MediaPipe Pose Landmarker (lite)](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) | Body joints on the Live screen, web | Apache 2.0 |

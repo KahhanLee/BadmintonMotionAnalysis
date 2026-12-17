@@ -20,6 +20,9 @@ class LiveViewfinder extends StatelessWidget {
     this.message,
     this.onRetry,
     this.isVideoFile = false,
+    this.isPlayerLost = false,
+    this.isChoosingPlayer = false,
+    this.onChoosePlayer,
     super.key,
   });
 
@@ -48,6 +51,15 @@ class LiveViewfinder extends StatelessWidget {
   /// A recorded video: the framing pill uses neutral wording because the
   /// user can't move the camera.
   final bool isVideoFile;
+
+  /// The followed player can't be found; the framing pill says so.
+  final bool isPlayerLost;
+
+  /// The video is paused for a tap on the player to follow.
+  final bool isChoosingPlayer;
+
+  /// Called with the tapped point of the picture (0 to 1 on both axes).
+  final void Function(double x, double y)? onChoosePlayer;
 
   @override
   Widget build(BuildContext context) =>
@@ -81,15 +93,19 @@ class LiveViewfinder extends StatelessWidget {
                           ),
                         ),
                       ),
-                  CustomPaint(
-                    painter: SkeletonPainter(
-                      frame: frame,
-                      boneColor: scheme.inversePrimary,
-                      jointColor: Colors.white,
-                      jointOutline: scheme.primary,
-                      highlightColor: scheme.secondaryContainer,
-                      highlightIndex: PoseIndex.racketWrist(
-                        rightHanded: rightHanded,
+                  _PlayerTapArea(
+                    onTap: onChoosePlayer,
+                    child: CustomPaint(
+                      painter: SkeletonPainter(
+                        frame: frame,
+                        boneColor: scheme.inversePrimary,
+                        jointColor: Colors.white,
+                        jointOutline: scheme.primary,
+                        highlightColor: scheme.secondaryContainer,
+                        showRing: isVideoFile,
+                        highlightIndex: PoseIndex.racketWrist(
+                          rightHanded: rightHanded,
+                        ),
                       ),
                     ),
                   ),
@@ -107,7 +123,13 @@ class LiveViewfinder extends StatelessWidget {
                 children: [
                   Flexible(
                     child: HudPill(
-                      label: isVideoFile ? framing.videoLabel : framing.label,
+                      label: isChoosingPlayer
+                          ? 'Tap your player'
+                          : isPlayerLost
+                          ? 'Finding your player…'
+                          : isVideoFile
+                          ? framing.videoLabel
+                          : framing.label,
                       dotColor: framing.isOptimal
                           ? scheme.inversePrimary
                           : context.extraColors.warning,
@@ -173,6 +195,28 @@ class LiveViewfinder extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Turns a tap on the picture into a point from 0 to 1.
+class _PlayerTapArea extends StatelessWidget {
+  const _PlayerTapArea({required this.onTap, required this.child});
+
+  final void Function(double x, double y)? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: onTap == null
+          ? null
+          : (details) => onTap!(
+              details.localPosition.dx / box.maxWidth,
+              details.localPosition.dy / box.maxHeight,
+            ),
+      child: child,
+    ),
+  );
 }
 
 /// Bottom banner: stroke label + confidence, timer · stroke count.

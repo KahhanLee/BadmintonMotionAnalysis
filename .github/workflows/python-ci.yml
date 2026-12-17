@@ -2,9 +2,9 @@ name: Python CI
 
 on:
   push:
-    paths: ["coach/**", ".github/workflows/python-ci.yml"]
+    paths: ["coach/**", "ml/**", ".github/workflows/python-ci.yml"]
   pull_request:
-    paths: ["coach/**", ".github/workflows/python-ci.yml"]
+    paths: ["coach/**", "ml/**", ".github/workflows/python-ci.yml"]
 
 permissions:
   contents: read
@@ -17,16 +17,20 @@ jobs:
   lint-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [coach, ml]
     defaults:
       run:
-        working-directory: coach
+        working-directory: ${{ matrix.project }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-          cache-dependency-glob: coach/uv.lock
+          cache-dependency-glob: ${{ matrix.project }}/uv.lock
 
       - run: uv sync --locked
       - run: uv run ruff format --check .

@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/widgets.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart'
     as mlkit;
+import 'package:shuttlesense/domain/player_follower.dart';
 import 'package:shuttlesense/domain/pose.dart';
 import 'package:shuttlesense/services/pose/landmark_mapping.dart';
 import 'package:shuttlesense/services/pose/live_pose_source.dart';
@@ -51,6 +52,18 @@ class MlKitPoseSource implements LivePoseSource {
     if (controller == null || !controller.value.isInitialized) return null;
     return 1 / controller.value.aspectRatio;
   }
+
+  @override
+  bool get canChoosePlayer => false;
+
+  @override
+  void choosePlayer(double x, double y) {}
+
+  @override
+  FollowState get followState => FollowState.following;
+
+  @override
+  void setPaused(bool paused) {}
 
   @override
   Future<PickedVideo?> pickVideoFile() async => null;

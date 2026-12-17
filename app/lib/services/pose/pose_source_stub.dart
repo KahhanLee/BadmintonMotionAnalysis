@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:shuttlesense/domain/player_follower.dart';
 import 'package:shuttlesense/domain/pose.dart';
 import 'package:shuttlesense/services/pose/live_pose_source.dart';
 
@@ -24,6 +25,18 @@ class UnsupportedPoseSource implements LivePoseSource {
   Future<void> start(PoseInput input) async => throw const PoseSourceException(
     'Live pose is not available on this platform.',
   );
+
+  @override
+  bool get canChoosePlayer => false;
+
+  @override
+  void choosePlayer(double x, double y) {}
+
+  @override
+  FollowState get followState => FollowState.searching;
+
+  @override
+  void setPaused(bool paused) {}
 
   @override
   Future<PickedVideo?> pickVideoFile() async => null;

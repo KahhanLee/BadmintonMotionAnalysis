@@ -11,6 +11,7 @@ import 'package:shuttlesense/core/theme/app_theme.dart';
 import 'package:shuttlesense/data/fixtures/fixture_pose.dart';
 import 'package:shuttlesense/domain/player_profile.dart';
 import 'package:shuttlesense/domain/pose.dart';
+import 'package:shuttlesense/domain/stroke_recogniser.dart';
 import 'package:shuttlesense/domain/upload_rules.dart';
 import 'package:shuttlesense/features/auth/auth_controller.dart';
 import 'package:shuttlesense/features/live/live_controls.dart';
@@ -20,6 +21,7 @@ import 'package:shuttlesense/features/live/live_viewfinder.dart';
 import 'package:shuttlesense/features/live/save_session_sheet.dart';
 import 'package:shuttlesense/features/settings/height_dialog.dart';
 import 'package:shuttlesense/services/pose/live_pose_source.dart';
+import 'package:shuttlesense/services/stroke/stroke_model.dart';
 import 'package:shuttlesense/widgets/page_scaffold.dart';
 import 'package:shuttlesense/widgets/pills.dart';
 
@@ -29,7 +31,8 @@ import 'package:shuttlesense/widgets/pills.dart';
 /// framing: web uses the webcam or a local video file (MediaPipe JS),
 /// Android/iOS the camera (ML Kit). Elsewhere it runs in demo mode with the
 /// mock-up pose and sample numbers, clearly marked DEMO. Swing speed is an
-/// estimate from 3D landmarks (S3); stroke labels arrive in S4.
+/// estimate from 3D landmarks (S3); strokes are named by a small model
+/// trained on public match data (S4).
 class LiveScreen extends ConsumerStatefulWidget {
   const LiveScreen({super.key});
 
@@ -64,6 +67,7 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   void initState() {
     super.initState();
     _configureSwing(ref.read(authControllerProvider));
+    if (!_demo) unawaited(_loadStrokeModel());
     _lifecycle = AppLifecycleListener(
       onShow: () => _setForeground(true),
       onResume: () => _setForeground(true),
@@ -148,10 +152,26 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
   String get _bannerStatus {
     if (_recording) return '${formatTimestamp(_elapsed)} · REC';
     if (_demo) return 'Demo pose';
+    if (_camera.strokeCount case final count when count > 0) {
+      return count == 1 ? '1 stroke' : '$count strokes';
+    }
     if (_camera.isStarting) return 'Starting…';
     if (!_camera.isRunning) return 'Stopped';
     return _camera.isVideoFile ? 'Video' : 'Ready';
   }
+
+  /// The latest stroke's name, or "NOT SURE" when the model's best guess is
+  /// too weak to show.
+  String? get _strokeLabel => switch (_camera.stroke) {
+    null => null,
+    RecognisedStroke(:final type) => type?.label.toUpperCase() ?? 'NOT SURE',
+  };
+
+  String? get _strokeConfidence => switch (_camera.stroke) {
+    RecognisedStroke(type: != null, :final confidence) =>
+      '${(confidence * 100).round()}% conf',
+    _ => null,
+  };
 
   /// Recording saves a live session, so it needs the running camera (a
   /// video file goes through Upload instead). A recording in progress can
@@ -169,6 +189,16 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
     rightHanded: profile?.handedness != Handedness.left,
     heightCm: profile?.heightCm,
   );
+
+  /// Without the model the screen still works, only strokes stay unnamed.
+  Future<void> _loadStrokeModel() async {
+    try {
+      final model = await ref.read(strokeModelProvider.future);
+      if (mounted) _camera.useStrokeModel(model);
+    } on Object catch (e) {
+      debugPrint('Stroke model failed to load: $e');
+    }
+  }
 
   Future<void> _setHeight() async {
     final auth = ref.read(authControllerProvider.notifier);
@@ -226,6 +256,9 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
               ? null
               : _source.previewAspectRatio,
           isVideoFile: _camera.isVideoFile,
+          isPlayerLost: _camera.isPlayerLost,
+          isChoosingPlayer: _camera.isChoosingPlayer,
+          onChoosePlayer: _camera.canChoosePlayer ? _camera.choosePlayer : null,
           onRetry: !_demo && _camera.error != null && !_camera.isStarting
               ? () => unawaited(_camera.retry())
               : null,
@@ -234,8 +267,8 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
           calibrated: calibrated,
           message: _demo ? null : _viewfinderMessage,
           banner: StrokeBanner(
-            label: _demo ? 'SMASH' : null,
-            detail: _demo ? '94% conf' : null,
+            label: _demo ? 'SMASH' : _strokeLabel,
+            detail: _demo ? '94% conf' : _strokeConfidence,
             trailing: _bannerStatus,
           ),
         ),
@@ -245,6 +278,10 @@ class _LiveScreenState extends ConsumerState<LiveScreen> {
             videoName: _camera.videoFile?.name,
             onUseCamera: () => unawaited(_camera.useCamera()),
             onChooseVideo: () => unawaited(_chooseVideo()),
+            isChoosingPlayer: _camera.isChoosingPlayer,
+            onChoosingPlayer: _camera.canChoosePlayer
+                ? _camera.setChoosingPlayer
+                : null,
           ),
         LiveSpeedCards(
           demo: _demo,

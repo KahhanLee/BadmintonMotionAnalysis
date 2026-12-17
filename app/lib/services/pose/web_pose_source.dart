@@ -3,9 +3,8 @@ import 'dart:js_interop';
 import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/widgets.dart';
-import 'package:shuttlesense/domain/detection_budget.dart';
+import 'package:shuttlesense/domain/player_follower.dart';
 import 'package:shuttlesense/domain/pose.dart';
-import 'package:shuttlesense/domain/pose_metrics.dart';
 import 'package:shuttlesense/services/pose/live_pose_source.dart';
 import 'package:shuttlesense/services/pose/mediapipe_decoding.dart';
 
@@ -23,7 +22,14 @@ extension type _PoseBridge._(JSObject _) implements JSObject {
   external JSPromise<_PickedFile?> pickVideoFile();
   external JSPromise<JSString?> startFile(JSObject video, String url);
   external void startLoop(JSObject video, JSFunction onResult);
-  external void setNumPoses(JSObject video, int count);
+  external void lookAt(
+    JSObject video,
+    bool several,
+    double x,
+    double y,
+    double size,
+  );
+  external void setPaused(JSObject video, bool paused);
   external void stop(JSObject video);
   external void revoke(String url);
   external double aspectRatio(JSObject video);
@@ -57,16 +63,35 @@ class WebPoseSource implements LivePoseSource {
   /// Bumped on every start/stop so callbacks from an old run are ignored.
   int _run = 0;
   double? _aspectRatio;
-  final _tracker = PoseTracker();
+  final _follower = PlayerFollower();
   final _clock = VideoClock();
-  final _budget = DetectionBudget();
-  int _requestedPoses = DetectionBudget.defaultSearchPoses;
+  bool _mirror = false;
 
   @override
   bool get isSupported => true;
 
   @override
   bool get supportsVideoFile => true;
+
+  @override
+  bool get canChoosePlayer => true;
+
+  @override
+  FollowState get followState => _follower.state;
+
+  @override
+  void setPaused(bool paused) {
+    final video = _video;
+    if (video != null) _bridge?.setPaused(video, paused);
+  }
+
+  @override
+  void choosePlayer(double x, double y) {
+    final bridge = _bridge, video = _video, aspectRatio = _aspectRatio;
+    if (bridge == null || video == null || aspectRatio == null) return;
+    _follower.choose(x, y, aspectRatio: aspectRatio);
+    _lookAtPlayer(bridge, video);
+  }
 
   @override
   Stream<PoseFrame> get frames => _frames.stream;
@@ -112,18 +137,17 @@ class WebPoseSource implements LivePoseSource {
       bridge.stop(video);
       return;
     }
-    _tracker.reset();
+    _follower.reset();
     _clock.reset();
-    _budget.reset();
-    _requestedPoses = _budget.numPoses;
     _updateAspectRatio(bridge, video);
-    final mirror = input is CameraInput && input.front;
+    _mirror = input is CameraInput && input.front;
+    _lookAtPlayer(bridge, video);
     try {
       bridge.startLoop(
         video,
         ((JSFloat32Array data, double clockMs, double mediaTimeSec) {
           if (run != _run || _frames.isClosed) return;
-          _onResult(bridge, video, data, clockMs, mediaTimeSec, mirror);
+          _onResult(bridge, video, data, clockMs, mediaTimeSec);
         }).toJS,
       );
     } on Object catch (e) {
@@ -140,35 +164,43 @@ class WebPoseSource implements LivePoseSource {
     JSFloat32Array data,
     double clockMs,
     double mediaTimeSec,
-    bool mirror,
   ) {
     // The webcam may deliver another size than requested, or change it.
     _updateAspectRatio(bridge, video);
+    final aspectRatio = _aspectRatio ?? 1;
+    final at = _clock.timestampFor(
+      clock: _microseconds(clockMs / 1000),
+      mediaTime: mediaTimeSec < 0 ? null : _microseconds(mediaTimeSec),
+    );
     final frame = MediaPipeDecoding.decode(
       data.toDart,
-      timestamp: _clock.timestampFor(
-        clock: _microseconds(clockMs / 1000),
-        mediaTime: mediaTimeSec < 0 ? null : _microseconds(mediaTimeSec),
+      timestamp: at,
+      mirror: _mirror,
+      aspectRatio: aspectRatio,
+      choose: (poses, looks) => _follower.select(
+        poses,
+        looks: looks,
+        at: at,
+        aspectRatio: aspectRatio,
       ),
-      mirror: mirror,
-      aspectRatio: _aspectRatio ?? 1,
-      tracker: _tracker,
     );
+    _lookAtPlayer(bridge, video);
     _frames.add(frame);
-    _updateBudget(bridge, video, frame);
   }
 
-  /// Looks for one person instead of three once the player is locked, so
-  /// MediaPipe skips its person detector (S3 web FPS fix).
-  void _updateBudget(_PoseBridge bridge, JSObject video, PoseFrame frame) {
-    final wanted = _budget.update(
-      tracked: frame.hasPerson,
-      switched: _tracker.lastSelectionSwitched,
-      timestamp: frame.timestamp,
+  /// Shows the model only the part of the picture the follower wants to see
+  /// next. The follower works in the mirrored picture the user sees; the
+  /// video itself isn't mirrored.
+  void _lookAtPlayer(_PoseBridge bridge, JSObject video) {
+    final area = _follower.area;
+    final x = area?.x ?? 0;
+    bridge.lookAt(
+      video,
+      _follower.needsSeveralPoses,
+      _mirror ? (_aspectRatio ?? 1) - x : x,
+      area?.y ?? 0,
+      area?.size ?? 0,
     );
-    if (wanted == _requestedPoses) return;
-    _requestedPoses = wanted;
-    bridge.setNumPoses(video, wanted);
   }
 
   static Duration _microseconds(double seconds) => Duration(

@@ -1,16 +1,26 @@
+import 'package:shuttlesense/domain/player_look.dart';
 import 'package:shuttlesense/domain/pose.dart';
 import 'package:shuttlesense/domain/pose_metrics.dart';
+
+/// Picks one of the detected poses, or null when none is the player. The
+/// looks belong to the poses, in the same order.
+typedef PoseChooser = int? Function(
+  List<List<PoseLandmark>> poses,
+  List<PlayerLook> looks,
+);
 
 /// Turns the web bridge's output (web/pose_bridge.js) into a [PoseFrame].
 ///
 /// Plain Dart with no `dart:js_interop`, so it runs in unit tests on the VM.
 abstract final class MediaPipeDecoding {
   /// Per pose: 33 × (x, y, z, visibility) image landmarks, then
-  /// 33 × (x, y, z) world landmarks. Must match `FLOATS_PER_POSE` in the JS.
-  static const floatsPerPose = PoseIndex.count * 4 + PoseIndex.count * 3;
+  /// 33 × (x, y, z) world landmarks, then the body-part colours. Must match
+  /// `FLOATS_PER_POSE` in the JS.
+  static const floatsPerPose = _lookStart + PlayerLook.partCount * 3;
+  static const _lookStart = PoseIndex.count * 4 + PoseIndex.count * 3;
 
   /// Decodes `[poseCount, ...poses]` and keeps one person: the one
-  /// [tracker] follows, or the largest without a tracker. Malformed data or
+  /// [choose] picks, or the largest without it. Malformed data or
   /// no person gives an empty frame, so the UI drops the skeleton instead of
   /// freezing it.
   ///
@@ -22,19 +32,14 @@ abstract final class MediaPipeDecoding {
     required Duration timestamp,
     required bool mirror,
     double aspectRatio = 1,
-    PoseTracker? tracker,
+    PoseChooser? choose,
   }) {
-    if (data.isEmpty) return PoseFrame.empty(timestamp);
-    final count = data.first.round();
-    if (count <= 0 || data.length != 1 + count * floatsPerPose) {
-      return PoseFrame.empty(timestamp);
-    }
-    final poses = [
-      for (var p = 0; p < count; p++)
-        _imageLandmarks(data, 1 + p * floatsPerPose, mirror: mirror),
-    ];
-    final best = tracker != null
-        ? tracker.select(poses, aspectRatio: aspectRatio)
+    final poses = _allPoses(data, mirror: mirror);
+    final best = choose != null
+        ? choose(poses, [
+            for (var p = 0; p < poses.length; p++)
+              PlayerLook.fromList(data, 1 + p * floatsPerPose + _lookStart),
+          ])
         : PoseSelection.largest(poses, aspectRatio: aspectRatio);
     if (best == null) return PoseFrame.empty(timestamp);
     return PoseFrame(
@@ -45,6 +50,21 @@ abstract final class MediaPipeDecoding {
         1 + best * floatsPerPose + PoseIndex.count * 4,
       ),
     );
+  }
+
+  static List<List<PoseLandmark>> _allPoses(
+    List<double> data, {
+    required bool mirror,
+  }) {
+    if (data.isEmpty) return const [];
+    final count = data.first.round();
+    if (count <= 0 || data.length != 1 + count * floatsPerPose) {
+      return const [];
+    }
+    return [
+      for (var p = 0; p < count; p++)
+        _imageLandmarks(data, 1 + p * floatsPerPose, mirror: mirror),
+    ];
   }
 
   static List<PoseLandmark> _imageLandmarks(
