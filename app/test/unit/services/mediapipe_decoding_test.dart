@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shuttlesense/domain/player_look.dart';
 import 'package:shuttlesense/domain/pose.dart';
 import 'package:shuttlesense/domain/pose_metrics.dart';
 import 'package:shuttlesense/services/pose/mediapipe_decoding.dart';
@@ -11,6 +12,7 @@ List<double> _pose({
   double x1 = 0.6,
   double y1 = 0.9,
   double visibility = 0.9,
+  double shirtRed = -1,
 }) {
   const n = PoseIndex.count;
   return [
@@ -21,6 +23,9 @@ List<double> _pose({
       visibility,
     ],
     for (var k = 0; k < n; k++) ...[k / 100, -k / 100, 2 * k / 100],
+    // Hair not seen, then the shirt, then nothing else.
+    for (var k = 0; k < PlayerLook.partCount * 3; k++)
+      if (k == 3) shirtRed else if (k == 4 || k == 5) 20 else -1,
   ];
 }
 
@@ -56,6 +61,37 @@ void main() {
       final frame = _decode(_encode([far, near]));
 
       expect(frame[0].x, closeTo(0.4, 1e-6));
+    });
+
+    test('a chooser picks the person, or nobody', () {
+      final far = _pose(x0: 0.1, y0: 0.1, x1: 0.15, y1: 0.3);
+      final near = _pose(x0: 0.4, y0: 0.3, x1: 0.7, y1: 0.95);
+      PoseFrame choose(int? index) => MediaPipeDecoding.decode(
+        _encode([far, near]),
+        timestamp: Duration.zero,
+        mirror: false,
+        choose: (poses, looks) => index,
+      );
+
+      expect(choose(0)[0].x, closeTo(0.1, 1e-6));
+      expect(choose(null).hasPerson, isFalse);
+    });
+
+    test('a chooser gets the colours of every person', () {
+      late List<PlayerLook> looks;
+      MediaPipeDecoding.decode(
+        _encode([_pose(shirtRed: 200), _pose()]),
+        timestamp: Duration.zero,
+        mirror: false,
+        choose: (_, seen) {
+          looks = seen;
+          return null;
+        },
+      );
+
+      expect(looks[0].parts[1], (r: 200.0, g: 20.0, b: 20.0));
+      expect(looks[0].parts[0], isNull);
+      expect(looks[1].parts, everyElement(isNull));
     });
 
     test('world landmarks come from the selected pose', () {
@@ -133,50 +169,6 @@ void main() {
         ]),
         isNull,
       );
-    });
-  });
-
-  group('PoseTracker', () {
-    List<PoseLandmark> box(double x0, double y0, double x1, double y1) => [
-      PoseLandmark(x0, y0),
-      PoseLandmark(x1, y1),
-    ];
-
-    test('starts with the largest person', () {
-      final tracker = PoseTracker();
-      expect(
-        tracker.select([box(0.1, 0.1, 0.2, 0.3), box(0.4, 0.2, 0.7, 0.9)]),
-        1,
-      );
-    });
-
-    test('sticks with the tracked player against a similar-sized person', () {
-      final tracker = PoseTracker()
-        ..select([box(0.40, 0.2, 0.60, 0.9), box(0.70, 0.3, 0.85, 0.8)]);
-      // The other person is now slightly bigger, but not 1.5× bigger.
-      final pick = tracker.select([
-        box(0.70, 0.2, 0.88, 0.9),
-        box(0.41, 0.2, 0.60, 0.9),
-      ]);
-      expect(pick, 1);
-    });
-
-    test('switches when someone is clearly larger', () {
-      final tracker = PoseTracker()..select([box(0.4, 0.5, 0.5, 0.7)]);
-      final pick = tracker.select([
-        box(0.41, 0.5, 0.5, 0.7),
-        box(0.6, 0.1, 0.95, 0.95),
-      ]);
-      expect(pick, 1);
-    });
-
-    test('picks the largest again when the tracked player is gone', () {
-      final tracker = PoseTracker()..select([box(0.1, 0.1, 0.2, 0.4)]);
-      final pick = tracker.select([
-        box(0.7, 0.6, 0.75, 0.7),
-        box(0.5, 0.3, 0.7, 0.9),
-      ]);
-      expect(pick, 1);
     });
   });
 

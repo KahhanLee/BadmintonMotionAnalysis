@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:shuttlesense/data/fixtures/fixture_pose.dart';
+import 'package:shuttlesense/domain/player_follower.dart';
 import 'package:shuttlesense/domain/pose.dart';
 import 'package:shuttlesense/services/pose/live_pose_source.dart';
 
@@ -52,6 +53,23 @@ class FakePoseSource implements LivePoseSource {
     CameraInput(:final front) => front,
     _ => null,
   };
+
+  /// Points passed to [choosePlayer].
+  final List<(double, double)> chosen = [];
+
+  @override
+  bool get canChoosePlayer => true;
+
+  @override
+  void choosePlayer(double x, double y) => chosen.add((x, y));
+
+  bool paused = false;
+
+  @override
+  void setPaused(bool paused) => this.paused = paused;
+
+  @override
+  FollowState followState = FollowState.following;
 
   @override
   bool get isSupported => true;

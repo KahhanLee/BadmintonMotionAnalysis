@@ -73,98 +73,6 @@ abstract final class PoseSelection {
   }
 }
 
-/// Keeps following the same player across frames (plan §0.2).
-///
-/// Picking the largest person every frame jumps between people of similar
-/// size (a lunge against a standing opponent). This sticks with the person
-/// nearest the last pick, and only switches when someone else is clearly
-/// larger or the tracked player is gone.
-class PoseTracker {
-  PoseTracker({this.switchRatio = 1.5, this.maxJump = 0.25});
-
-  /// Another person must be this many times larger to take over.
-  final double switchRatio;
-
-  /// A centre further than this (fraction of the frame height) from the last
-  /// pick counts as a different person.
-  final double maxJump;
-
-  ({double x, double y})? _last;
-  bool _switched = false;
-
-  /// True when the last [select] picked a different person than the one
-  /// followed before (not true for the first pick after a reset or loss).
-  bool get lastSelectionSwitched => _switched;
-
-  /// Index of the pose to follow, or null when nobody is visible.
-  int? select(List<List<PoseLandmark>> poses, {double aspectRatio = 1}) {
-    _switched = false;
-    final largest = PoseSelection.largest(poses, aspectRatio: aspectRatio);
-    if (largest == null) {
-      _last = null;
-      return null;
-    }
-    var chosen = largest;
-    final last = _last;
-    var followed = last == null;
-    if (last != null) {
-      int? nearest;
-      var nearestDistance = double.infinity;
-      for (var i = 0; i < poses.length; i++) {
-        final c = _centre(poses[i], aspectRatio);
-        if (c == null) continue;
-        final dx = c.x - last.x, dy = c.y - last.y;
-        final distance = dx * dx + dy * dy;
-        if (distance < nearestDistance) {
-          nearest = i;
-          nearestDistance = distance;
-        }
-      }
-      if (nearest != null && nearestDistance <= maxJump * maxJump) {
-        final nearestArea =
-            PoseSelection.visibleArea(
-              poses[nearest],
-              aspectRatio: aspectRatio,
-            ) ??
-            0;
-        final largestArea =
-            PoseSelection.visibleArea(
-              poses[largest],
-              aspectRatio: aspectRatio,
-            ) ??
-            0;
-        if (largestArea <= nearestArea * switchRatio) {
-          chosen = nearest;
-          followed = true;
-        }
-      }
-    }
-    _switched = !followed;
-    _last = _centre(poses[chosen], aspectRatio);
-    return chosen;
-  }
-
-  /// Forget the tracked player (e.g. a new video starts).
-  void reset() {
-    _last = null;
-    _switched = false;
-  }
-
-  static ({double x, double y})? _centre(
-    List<PoseLandmark> pose,
-    double aspectRatio,
-  ) {
-    final visible = pose.where((l) => l.isVisible).toList();
-    if (visible.isEmpty) return null;
-    var x = 0.0, y = 0.0;
-    for (final l in visible) {
-      x += l.x;
-      y += l.y;
-    }
-    return (x: x / visible.length * aspectRatio, y: y / visible.length);
-  }
-}
-
 enum FramingStatus {
   noPerson('No player in view', 'No player found'),
   partial('Show head to feet', 'Player cut off'),
@@ -185,11 +93,12 @@ enum FramingStatus {
 
 /// "Framing Optimal" rule (plan §3.5, adapted in v1.4 for a tripod behind
 /// the baseline): head, shoulders, hips and ankles inside the picture, and
-/// the body 25–90% of the frame height. From behind the face is hidden, so
+/// the body 15–90% of the frame height (players that small are followed in a
+/// close-up, see PlayerFollower). From behind the face is hidden, so
 /// the head counts if the nose or either ear is visible. The near player is
 /// smaller at the net than at the baseline, hence the wide range.
 abstract final class FramingCheck {
-  static const minBodyHeight = 0.25;
+  static const minBodyHeight = 0.15;
   static const maxBodyHeight = 0.9;
 
   static const _head = [PoseIndex.nose, PoseIndex.leftEar, PoseIndex.rightEar];

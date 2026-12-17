@@ -12,6 +12,8 @@ class LiveSourceBar extends StatelessWidget {
     required this.videoName,
     required this.onUseCamera,
     required this.onChooseVideo,
+    this.isChoosingPlayer = false,
+    this.onChoosingPlayer,
     super.key,
   });
 
@@ -25,6 +27,12 @@ class LiveSourceBar extends StatelessWidget {
   /// Opens the file dialog. Runs straight from the tap so the browser
   /// allows it.
   final VoidCallback onChooseVideo;
+
+  /// The video is paused and waits for a tap on a player.
+  final bool isChoosingPlayer;
+
+  /// Starts or cancels choosing a player; null while no video is running.
+  final ValueChanged<bool>? onChoosingPlayer;
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +71,27 @@ class LiveSourceBar extends StatelessWidget {
                 child: const Text('Change video'),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.gutterSm),
+          OutlinedButton.icon(
+            onPressed: switch (onChoosingPlayer) {
+              null => null,
+              final onChoosing => () => onChoosing(!isChoosingPlayer),
+            },
+            icon: Icon(
+              isChoosingPlayer ? Symbols.close : Symbols.person_search,
+            ),
+            label: Text(isChoosingPlayer ? 'Cancel' : 'Choose player'),
+          ),
+          const SizedBox(height: AppSpacing.gutterSm),
+          Text(
+            isChoosingPlayer
+                ? 'Paused. Tap the player you want to follow in the picture.'
+                : 'The app follows the player with the ring. Wrong person? '
+                      'Choose the right one.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ],
       ],

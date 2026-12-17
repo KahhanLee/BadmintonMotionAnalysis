@@ -15,6 +15,8 @@
 // TODO(S8): self-host the bundle, wasm and model in web/ so the app works
 // offline and doesn't load code from a CDN at runtime.
 
+import { FLOATS_PER_LOOK, readColours } from './player_colours.js';
+
 const VISION_VERSION = '1.3.0';
 const VISION_BASE =
   `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VISION_VERSION}`;
@@ -22,16 +24,19 @@ const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/' +
   'pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
-// Detect a few people so Dart can pick the largest (nearest) one; the
-// opponent and players on other courts are often in frame too.
+// Detect a few people so Dart can pick the player; partners, opponents and
+// players on other courts are often in frame too.
 const MAX_POSES = 3;
+// The area around the player is drawn this big (pixels) for the model.
+const AREA_PIXELS = 384;
 const LANDMARKS = 33;
 // Per pose: 33 × (x, y, z, visibility) image landmarks, then
-// 33 × (x, y, z) world landmarks in metres.
-const FLOATS_PER_POSE = LANDMARKS * 4 + LANDMARKS * 3;
+// 33 × (x, y, z) world landmarks in metres, then the colours of 6 body parts
+// (-1 when not read).
+const FLOATS_PER_POSE = LANDMARKS * 4 + LANDMARKS * 3 + FLOATS_PER_LOOK;
 
-// Two landmarkers (S3 web FPS fix, lib/domain/detection_budget.dart):
-// `search` looks for MAX_POSES people so Dart can pick the nearest, and
+// Two landmarkers (S3 web FPS fix, lib/domain/player_follower.dart):
+// `search` looks for MAX_POSES people so Dart can pick the player, and
 // `track` follows one. MediaPipe re-runs its slow person detector on every
 // frame where it finds fewer people than numPoses, so tracking one player
 // with `track` roughly halves the time per frame. Two instances, because
@@ -91,7 +96,7 @@ const state = new WeakMap();
 function videoState(video) {
   let s = state.get(video);
   if (!s) {
-    s = { stream: null, loopToken: 0, isFile: false, tracking: false };
+    s = { stream: null, loopToken: 0, isFile: false, several: true, area: null };
     state.set(video, s);
   }
   return s;
@@ -169,6 +174,8 @@ window.shuttlePose = {
           facingMode: mirror ? 'user' : 'environment',
           width: { ideal: 640 },
           height: { ideal: 480 },
+          // Ideal, not required: a slower webcam still opens.
+          frameRate: { ideal: 60 },
         },
       });
       const s = videoState(video);
@@ -232,8 +239,6 @@ window.shuttlePose = {
   startLoop(video, onResult) {
     const s = videoState(video);
     const token = ++s.loopToken;
-    // Every run starts by searching for several people.
-    s.tracking = false;
     const useFrameCallback = 'requestVideoFrameCallback' in video;
     const schedule = () =>
       useFrameCallback
@@ -245,7 +250,7 @@ window.shuttlePose = {
       const landmarkers = await loadLandmarker().catch(() => null);
       if (s.loopToken !== token) return;
       const landmarker =
-        landmarkers && (s.tracking ? landmarkers.track : landmarkers.search);
+        landmarkers && (s.several ? landmarkers.search : landmarkers.track);
       if (landmarker && video.readyState >= 2 && video.currentTime !== lastTime) {
         lastTime = video.currentTime;
         // MediaPipe VIDEO mode needs timestamps that only increase, so it
@@ -255,7 +260,8 @@ window.shuttlePose = {
           ? (metadata && metadata.mediaTime) ?? video.currentTime
           : -1;
         try {
-          onResult(encode(landmarker.detectForVideo(video, now)), now, mediaTime);
+          const data = detect(landmarker, video, s.area, s.several, now);
+          onResult(data, now, mediaTime);
         } catch (e) {
           console.error('Pose detection failed', e);
         }
@@ -265,10 +271,24 @@ window.shuttlePose = {
     schedule();
   },
 
-  // How many people to look for from the next frame on: 1 follows one
-  // player (fast), anything else searches for MAX_POSES.
-  setNumPoses(video, count) {
-    videoState(video).tracking = Math.round(count) === 1;
+  // What the model sees from the next frame on: a square around (x, y) with
+  // sides of `size`, all in picture heights, or everything when size is 0.
+  // `several` looks for MAX_POSES people instead of one, and reads their
+  // colours (slower).
+  lookAt(video, several, x, y, size) {
+    const s = videoState(video);
+    s.several = several;
+    s.area = size > 0 ? { x, y, size } : null;
+  },
+
+  // Pauses or continues a video file; a camera keeps running.
+  setPaused(video, paused) {
+    if (!videoState(video).isFile) return;
+    if (paused) {
+      video.pause();
+    } else {
+      video.play().catch((e) => console.warn('Video did not continue', e));
+    }
   },
 
   stop(video) {
@@ -288,9 +308,44 @@ window.shuttlePose = {
   },
 };
 
-function encode(result) {
-  const poses = result.landmarks || [];
-  const world = result.worldLandmarks || [];
+const areaCanvas = document.createElement('canvas');
+areaCanvas.width = areaCanvas.height = AREA_PIXELS;
+const areaContext = areaCanvas.getContext('2d');
+
+// Finds poses in `area` of the video (all of it when null). Landmarks always
+// come back relative to the whole picture.
+function detect(landmarker, video, area, withColours, now) {
+  const width = video.videoWidth;
+  const height = video.videoHeight;
+  const finish = (poses, world, box) =>
+    encode(poses, world || [], withColours ? readColours(video, poses, box) : []);
+  if (!area) {
+    const result = landmarker.detectForVideo(video, now);
+    return finish(result.landmarks || [], result.worldLandmarks,
+      { left: 0, top: 0, width, height });
+  }
+  const side = area.size * height;
+  const left = area.x * height - side / 2;
+  const top = area.y * height - side / 2;
+  // Clear first: the area may stick out of the picture.
+  areaContext.fillRect(0, 0, AREA_PIXELS, AREA_PIXELS);
+  areaContext.drawImage(
+    video, left, top, side, side, 0, 0, AREA_PIXELS, AREA_PIXELS);
+  const result = landmarker.detectForVideo(areaCanvas, now);
+  const poses = (result.landmarks || []).map((pose) =>
+    pose.map((lm) => ({
+      x: (left + lm.x * side) / width,
+      y: (top + lm.y * side) / height,
+      // z uses the same scale as x.
+      z: (lm.z * side) / width,
+      visibility: lm.visibility,
+    })),
+  );
+  return finish(poses, result.worldLandmarks,
+    { left, top, width: side, height: side });
+}
+
+function encode(poses, world, looks) {
   const out = new Float32Array(1 + poses.length * FLOATS_PER_POSE);
   out[0] = poses.length;
   let i = 1;
@@ -309,6 +364,8 @@ function encode(result) {
       out[i++] = lm.y;
       out[i++] = lm.z;
     }
+    const look = looks[p];
+    for (let k = 0; k < FLOATS_PER_LOOK; k++) out[i++] = look ? look[k] : -1;
   });
   return out;
 }
